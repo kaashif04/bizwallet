@@ -22,7 +22,7 @@ export default function InviteCard({
 
   async function share() {
     const url = `${location.origin}/invite/${code}?s=${outletId}`;
-    const text = `Join me at ${storeName} on BizWallet. We both get ${points} points after your first visit.`;
+    const text = `Join me at ${storeName} on Kissha Wallet. We both get ${points} points after your first visit.`;
     try {
       if (navigator.share) return await navigator.share({ title: storeName, text, url });
       await navigator.clipboard.writeText(`${text} ${url}`);

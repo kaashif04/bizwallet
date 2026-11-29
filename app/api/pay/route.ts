@@ -64,7 +64,7 @@ export async function POST(request: Request) {
       mobile: user?.email ? undefined : phone,
       name: member?.full_name || user?.email?.split("@")[0] || guestName || "Guest",
       amountSen: Math.round(Number(order.amount_due) * 100),
-      description: `${{ dinein: "Dine-in", kiosk: "Kiosk", delivery: "Delivery", pickup: "Pickup" }[kind]} order at ${outlet?.name ?? "BizWallet"}`,
+      description: `${{ dinein: "Dine-in", kiosk: "Kiosk", delivery: "Delivery", pickup: "Pickup" }[kind]} order at ${outlet?.name ?? "Kissha Wallet"}`,
       callbackUrl: `${origin}/api/pay/billplz/callback`,
       redirectUrl: `${origin}/api/pay/billplz/return?order=${order.id}`,
       reference: order.id,

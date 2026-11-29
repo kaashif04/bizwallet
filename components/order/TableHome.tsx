@@ -294,6 +294,7 @@ export default function TableHome({
               </a>
             )
           )}
+          <p className="pt-2 text-center text-xs text-ink-400">Powered by Kissha AI</p>
         </div>
       </main>
       <AnimatePresence>

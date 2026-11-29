@@ -100,9 +100,9 @@ export default function CustomerLogin() {
       {/* Brand */}
       <div className="mb-7 text-center">
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src="/logo.svg" alt="BizWallet" className="mx-auto h-14 w-14 rounded-2xl shadow-md" />
+        <img src="/logo.svg" alt="Kissha Wallet" className="mx-auto h-14 w-14 rounded-2xl shadow-md" />
         <h1 className="mt-5 text-2xl tracking-[-0.03em] text-ink-900">
-          Welcome to BizWallet
+          Welcome to Kissha Wallet
         </h1>
         <p className="mt-1 text-sm text-slate-500">
           {mode === "signup"
@@ -181,7 +181,7 @@ export default function CustomerLogin() {
         </PrimaryButton>
 
         <p className="pt-1 text-center text-sm text-slate-500">
-          {mode === "signup" ? "Already have an account? " : "New to BizWallet? "}
+          {mode === "signup" ? "Already have an account? " : "New to Kissha Wallet? "}
           <button
             type="button"
             onClick={() => {
