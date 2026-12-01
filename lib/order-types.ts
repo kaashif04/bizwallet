@@ -8,15 +8,15 @@ export type MenuItem = {
   vegetarian?: boolean;
   category: string;
   categoryId?: string | null;
-  menuGroup?: string | null; // top-level menu tab, from BizPos menu_group
+  menuGroup?: string | null; // top-level menu tab, from BizEazy POS menu_group
   price: number; // already the deal price while a menu deal runs
   regularPrice?: number | null; // the normal price during a deal (struck out)
-  // BizPos "free with spend" rule, see lib/free-items.ts.
+  // BizEazy POS "free with spend" rule, see lib/free-items.ts.
   freeFromSpend?: number | null;
   freeSpendCategoryIds?: string[];
   freeByCount?: boolean; // freeFromSpend counts items (trays), not RM
   freeHint?: string; // e.g. "Free with RM20 of Steamboat"
-  imageUrl?: string | null; // BizPos photo (public URL, <=1200px) or null
+  imageUrl?: string | null; // BizEazy POS photo (public URL, <=1200px) or null
   emoji?: string;
   isAvailable?: boolean;
   externalPosId?: string | null;
@@ -27,13 +27,13 @@ export type MenuItem = {
 };
 
 export type VariantSelection = {
-  modifierId: string; // BizPos modifiers.id — the only thing sent when ordering
+  modifierId: string; // BizEazy POS modifiers.id — the only thing sent when ordering
   group: string; // e.g. "Sugar level"
   option: string; // e.g. "50%"
   priceDelta: number; // display only; the server prices the order
 };
 
-// "Clear, 2× Fish Ball, Salmon": repeats counted, in the order first picked (like BizPos's summary).
+// "Clear, 2× Fish Ball, Salmon": repeats counted, in the order first picked (like BizEazy POS's summary).
 export function pickSummary(sels: VariantSelection[]): string {
   const n = new Map<string, number>();
   for (const s of sels) n.set(s.option, (n.get(s.option) ?? 0) + 1);

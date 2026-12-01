@@ -1,5 +1,5 @@
 -- =============================================================================
--- BizWallet — Phase 1: Initial Schema
+-- BizEazy Wallet — Phase 1: Initial Schema
 -- Restaurant chain ecosystem (users, wallet, loyalty, menu/inventory, orders)
 -- Target: Supabase / PostgreSQL 15+
 -- =============================================================================

@@ -28,7 +28,7 @@ export function endsLabel(endsAt: string | null, now = new Date()): string | nul
   return `Ends ${e.getDate()} ${MONTHS[e.getMonth()]}`;
 }
 
-// What guest_store says about hours. ordering_open / last_order_at come from BizPos's optional
+// What guest_store says about hours. ordering_open / last_order_at come from BizEazy POS's optional
 // "last orders" cut-off; until it's set (or shipped) they're missing and open_now decides.
 export type StoreHours = {
   open_now: boolean | null;

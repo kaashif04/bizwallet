@@ -4,7 +4,7 @@ import { googleWalletEnabled, pushPoints } from "@/lib/google-wallet";
 
 // Called by the database (trigger wallet_card_points_changed, via pg_net) when a
 // member's points change, so a saved Google Wallet card shows the new balance.
-// The Bearer is checked against the secret in Vault; BizWallet keeps no copy.
+// The Bearer is checked against the secret in Vault; BizEazy Wallet keeps no copy.
 export async function POST(request: Request) {
   const bearer = request.headers.get("authorization")?.replace(/^Bearer /, "") ?? "";
   const { data: ok } = bearer

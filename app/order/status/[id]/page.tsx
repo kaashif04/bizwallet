@@ -143,7 +143,7 @@ export default function GuestOrderStatusPage({ params }: { params: { id: string 
     else if (data) setOrder(data as GuestOrderStatus);
   }, [supabase, params.id, claimToken]);
 
-  // Anon can't subscribe to realtime on BizPos tables, so poll.
+  // Anon can't subscribe to realtime on BizEazy POS tables, so poll.
   // Prepaid pickup is paid from the start, so keep following the kitchen until it's ready.
   const ended = order?.status === "rejected" || order?.status === "cancelled";
   const done =
@@ -190,7 +190,7 @@ export default function GuestOrderStatusPage({ params }: { params: { id: string 
       if (!data.user) return;
       setSignedIn(true);
       const { data: member } = await supabase.from("members").select("id").maybeSingle();
-      if (!member) return; // e.g. a BizPos staff account
+      if (!member) return; // e.g. a BizEazy POS staff account
       const { error } = await supabase.rpc("claim_guest_order", {
         p_id: params.id,
         p_claim_token: claimToken,

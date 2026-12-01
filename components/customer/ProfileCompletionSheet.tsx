@@ -55,7 +55,7 @@ const STEP_COPY: Record<FieldKey, { question: string; hint?: string }> = {
     hint: "Pick as many as apply.",
   },
   address: { question: "What's your delivery address?" },
-  marketingConsent: { question: "Want news and updates from Kissha Wallet?", hint: "Offers from each restaurant are set in Privacy." },
+  marketingConsent: { question: "Want news and updates from BizEazy Wallet?", hint: "Offers from each restaurant are set in Privacy." },
 };
 
 const DB_COLUMN: Record<FieldKey, string> = {

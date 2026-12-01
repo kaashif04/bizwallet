@@ -1,4 +1,4 @@
-// Guest ordering against BizPos's RPCs (guest_get_menu / guest_place_order /
+// Guest ordering against BizEazy POS's RPCs (guest_get_menu / guest_place_order /
 // guest_order_status / claim_guest_order). Works signed-out.
 import type { CartLine, MenuItem } from "./order-types";
 import type { VariantGroup } from "./menu-variants";
@@ -46,20 +46,20 @@ export const toOrderItem = (l: CartLine) => ({
   combo_id: l.item.comboOf ? l.item.id : undefined,
   quantity: l.quantity,
   modifier_ids: l.selections.map((s) => s.modifierId),
-  note: l.note?.trim() || undefined, // BizPos writes it to transaction_items.note (KDS, chit)
+  note: l.note?.trim() || undefined, // BizEazy POS writes it to transaction_items.note (KDS, chit)
 });
 
 // The table QR start page (guest_table_home).
 export type TableHome = {
   outlet: { id: string; name: string; company_id: string };
   table: { id: string; label: string };
-  ordering: boolean; // online ordering switched on in BizPos
+  ordering: boolean; // online ordering switched on in BizEazy POS
   cover_url: string | null;
   tagline: string | null;
   wifi: { name: string; password: string | null } | null;
   review_url: string | null; // Google review link, else the maps link
   calls: TableCall[]; // open "call staff" / "bill" requests, newest first
-  hide?: { staff: boolean; bill: boolean; feedback: boolean }; // owner's switches in BizPos
+  hide?: { staff: boolean; bill: boolean; feedback: boolean }; // owner's switches in BizEazy POS
 };
 export type TableCall = { kind: "staff" | "bill"; at: string };
 
@@ -72,7 +72,7 @@ export type TableBill =
       open: true;
       id: string;
       subtotal: number;
-      rounding_step?: number; // shares round up to this (BizPos outlet setting)
+      rounding_step?: number; // shares round up to this (BizEazy POS outlet setting)
       discount: number;
       service_charge: number;
       sst: number;
@@ -102,7 +102,7 @@ export type GameBoard = {
 
 export type GuestOrderStatus = {
   id: string;
-  // cancelled: accepted, then staff voided every item (or the whole bill) in BizPos
+  // cancelled: accepted, then staff voided every item (or the whole bill) in BizEazy POS
   status: "awaiting_payment" | "pending" | "accepted" | "rejected" | "cancelled";
   amount_due: number | null;
   reject_reason: string | null;
@@ -114,7 +114,7 @@ export type GuestOrderStatus = {
     unit_price: number;
     modifier_delta: number;
     modifier_summary: string;
-    added_by_staff?: boolean; // put on the bill by staff in BizPos
+    added_by_staff?: boolean; // put on the bill by staff in BizEazy POS
   }[];
   // Items staff voided from this order (the rest of the order goes ahead).
   cancelled_items?: { name: string; quantity: number; options: string | null; reason: string | null; at: string }[];
@@ -331,7 +331,7 @@ export type PickupOutlet = {
 export type DayHours = { open: string; close: string } | null; // "HH:MM"; close may be after midnight
 export type Hours = DayHours[];
 
-// Owner-managed banners and offers (BizPos), live ones only.
+// Owner-managed banners and offers (BizEazy POS), live ones only.
 export type Banner = {
   id: string;
   company_id: string;
@@ -348,7 +348,7 @@ export type Banner = {
   show_until?: string | null;
 };
 
-// `outlets` is company-private in BizPos, so members can't read it directly.
+// `outlets` is company-private in BizEazy POS, so members can't read it directly.
 // guest_list_outlets lists every branch with online ordering on.
 export async function outletNames(
   supabase: { rpc: (fn: "guest_list_outlets") => PromiseLike<{ data: unknown }> }

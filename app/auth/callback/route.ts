@@ -14,7 +14,7 @@ export async function GET(request: Request) {
     const { error } = await supabase.auth.exchangeCodeForSession(code);
     if (!error) {
       // OAuth sign-ups can't carry app = 'bizwallet' metadata, so provision
-      // the member here (no-op for existing members and BizPos staff).
+      // the member here (no-op for existing members and BizEazy POS staff).
       await supabase.rpc("ensure_member");
       return NextResponse.redirect(`${origin}${next}`);
     }

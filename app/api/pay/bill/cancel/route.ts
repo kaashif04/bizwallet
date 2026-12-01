@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { hookAuthorized } from "@/lib/hook-auth";
 import { cancelBillPayment } from "@/lib/pickup-payment";
 
-// The BizPos till calls this when staff tap "Cancel phone payment".
+// The BizEazy POS till calls this when staff tap "Cancel phone payment".
 export async function POST(request: Request) {
   if (!(await hookAuthorized(request))) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   const { payment_ref } = await request.json().catch(() => ({}));

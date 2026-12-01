@@ -1,5 +1,5 @@
 -- =============================================================================
--- BizWallet — Phase 1: Wallet & Loyalty mutation functions
+-- BizEazy Wallet — Phase 1: Wallet & Loyalty mutation functions
 -- =============================================================================
 -- These SECURITY DEFINER functions are the ONLY sanctioned way to move money or
 -- points. RLS deliberately blocks direct writes to wallets / wallet_transactions

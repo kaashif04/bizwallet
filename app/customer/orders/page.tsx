@@ -10,7 +10,7 @@ import { Mascot } from "@/components/Mascot";
 import { PageHeader, SectionTitle, screen } from "@/components/customer/ui";
 import { tableParam, tablePath } from "@/lib/table-return";
 
-// BizPos transaction_status: open | completed | voided | refunded
+// BizEazy POS transaction_status: open | completed | voided | refunded
 const STATUS_META: Record<string, { label: string; cls: string }> = {
   open: { label: "Open bill", cls: "bg-amber-50 text-amber-700" },
   completed: { label: "Paid", cls: "bg-emerald-50 text-emerald-700" },

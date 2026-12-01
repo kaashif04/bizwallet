@@ -5,7 +5,7 @@ import { createPaymentOrder, getPaymentOrder, payoutEnabled } from "@/lib/billpl
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-// BizPos says "send this refund": we create the Billplz Payment Order. Any failure marks the payout
+// BizEazy POS says "send this refund": we create the Billplz Payment Order. Any failure marks the payout
 // failed (with the reason) so the restaurant sees it; the bank result arrives at /api/refunds/callback.
 export async function POST(request: Request) {
   if (!(await hookAuthorized(request))) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });

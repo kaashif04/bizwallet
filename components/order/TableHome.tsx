@@ -112,7 +112,7 @@ export default function TableHome({
           .eq("company_id", h.outlet.company_id)
           .eq("status", "active"),
       ]);
-      if (!m) return setMe("guest"); // a BizPos staff login, not a member
+      if (!m) return setMe("guest"); // a BizEazy POS staff login, not a member
       setMe({
         name: m.full_name?.trim().split(/\s+/)[0] || null,
         points: acct?.points_balance ?? 0,
@@ -294,7 +294,7 @@ export default function TableHome({
               </a>
             )
           )}
-          <p className="pt-2 text-center text-xs text-ink-400">Powered by Kissha AI</p>
+          <p className="pt-2 text-center text-xs text-ink-400">Powered by BizEazy</p>
         </div>
       </main>
       <AnimatePresence>

@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { useCart } from "./cart-context";
 
-// Tells the restaurant what this phone has in its cart (wallet_cart_ping), so BizPos
+// Tells the restaurant what this phone has in its cart (wallet_cart_ping), so BizEazy POS
 // can show scans and carts nobody ordered. Dish ids and counts only; nothing personal.
 // A cart that empties (ordered, or cleared) starts a new one next time.
 export default function CartPing({ token }: { token: string }) {

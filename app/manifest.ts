@@ -3,8 +3,8 @@ import type { MetadataRoute } from "next";
 // "Add to Home Screen" / install: opens like an app, straight to the wallet.
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "Kissha Wallet",
-    short_name: "Kissha Wallet",
+    name: "BizEazy Wallet",
+    short_name: "BizEazy Wallet",
     description: "Order from your table, pay at the counter, earn points every visit.",
     start_url: "/",
     display: "standalone",

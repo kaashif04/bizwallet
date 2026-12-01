@@ -36,7 +36,7 @@ export default function MenuView({
   intro?: React.ReactNode; // offers and best-sellers above the categories
   filter?: React.ReactNode; // the Vegetarian only switch, first thing on the menu
 }) {
-  // Top-level tabs (Chinese / Steamboat / Beverages) when BizPos groups the menu; none otherwise.
+  // Top-level tabs (Chinese / Steamboat / Beverages) when BizEazy POS groups the menu; none otherwise.
   const groups = useMemo(() => {
     const g = Array.from(new Set(items.map((i) => i.menuGroup ?? "Other")));
     return g.length > 1 && items.some((i) => i.menuGroup) ? g : [];

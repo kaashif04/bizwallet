@@ -1,4 +1,4 @@
-// Mirrors BizPos fn_recompute_totals: an item with free_from_spend costs
+// Mirrors BizEazy POS fn_recompute_totals: an item with free_from_spend costs
 // nothing once the cart has at least that much spend on items in its
 // free_spend_category_ids (e.g. Kiya's steamboat soup base, free with RM20 of
 // steamboat, or with freeByCount 10 trays). Rule items never count toward spend. Display only: the server

@@ -1,4 +1,4 @@
-// A running menu deal (BizPos wallet_deals). price is already the deal price everywhere.
+// A running menu deal (BizEazy POS wallet_deals). price is already the deal price everywhere.
 export type DealItem = {
   id: string;
   name: string;

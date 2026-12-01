@@ -1,5 +1,5 @@
 -- =============================================================================
--- BizWallet — dev seed data (2 outlets + 5 menu items)
+-- BizEazy Wallet — dev seed data (2 outlets + 5 menu items)
 -- =============================================================================
 -- For local development / frontend work only. NOT applied by `supabase db push`;
 -- run it manually (SQL Editor or `psql`) — or it runs automatically on

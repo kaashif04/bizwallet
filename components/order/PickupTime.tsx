@@ -12,7 +12,7 @@ import { clock, dayKey, dayName, fmt, DayTabs, TimeGrid } from "./TimePicker";
 export const pickupLabel = (iso: string) => `${fmt(iso, { weekday: "short", day: "numeric", month: "short" })}, ${clock(iso)}`;
 
 // Pickup time, as one quiet row in the checkout ("Now", or "Today, 1:30pm") that opens a
-// sheet to change it. Only shows when the outlet takes orders ahead (BizPos returns no slots
+// sheet to change it. Only shows when the outlet takes orders ahead (BizEazy POS returns no slots
 // otherwise). `value` is the chosen slot (ISO), null = as soon as possible.
 // Closed now: no "Now", a time is always picked (the first one to start with).
 export default function PickupTime({

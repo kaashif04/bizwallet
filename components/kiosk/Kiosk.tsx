@@ -14,7 +14,7 @@ import ItemMark from "@/components/order/ItemMark";
 import BranchLogo from "@/components/order/BranchLogo";
 import { VegMark } from "@/components/order/Veg";
 
-// The in-store self-order kiosk (a tablet at the counter), against BizPos's
+// The in-store self-order kiosk (a tablet at the counter), against BizEazy POS's
 // guest_kiosk() and guest_place_order({ kiosk_token, dining }). Every customer
 // starts from the welcome screen with an empty cart; walking away resets it.
 

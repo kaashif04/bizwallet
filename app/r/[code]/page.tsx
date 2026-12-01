@@ -23,7 +23,7 @@ const left = (at: string) => {
   return m >= 60 ? `${Math.floor(m / 60)}h ${m % 60}m` : `${m} min`;
 };
 
-// The QR on a printed BizPos receipt: "You've earned points, scan to claim".
+// The QR on a printed BizEazy POS receipt: "You've earned points, scan to claim".
 // Signed in, the points are collected straight away; otherwise sign in or join
 // first and come back here.
 export default function ReceiptClaimPage({ params }: { params: { code: string } }) {

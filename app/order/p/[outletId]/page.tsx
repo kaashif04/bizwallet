@@ -7,7 +7,7 @@ import { pickupSlots, type GuestMenu } from "@/lib/guest-order";
 import { loadStore, orderingStatus } from "@/lib/hours";
 
 // Pickup pre-order (no table). Only works when the outlet enabled pickup in
-// BizPos, and only once online payment is set up (pickup is paid first).
+// BizEazy POS, and only once online payment is set up (pickup is paid first).
 export default async function PickupOrderPage({ params }: { params: { outletId: string } }) {
   if (!billplzEnabled()) {
     return (

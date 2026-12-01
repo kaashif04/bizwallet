@@ -5,7 +5,7 @@ import { outletLogos } from "@/lib/guest-order";
 import { storeNames, type Place } from "@/lib/places";
 import { currentPlace } from "@/lib/place-server";
 
-// Who may send this member offers: BizWallet itself, and the restaurant this
+// Who may send this member offers: BizEazy Wallet itself, and the restaurant this
 // phone came from (each restaurant stands alone).
 export default async function PromotionsPage() {
   const supabase = createClient();

@@ -8,9 +8,9 @@ import { lastPlaceId } from "@/lib/places";
 //  - Signed out on /customer/*                       -> /login
 //  - Signed out on /                                 -> the last restaurant's page, else /login
 //  - Signed-in member on / or /login                 -> ?redirect, else the last restaurant's page, else the scanner
-//  - Signed in without a member row (BizPos staff)   -> /login?account=staff
+//  - Signed in without a member row (BizEazy POS staff)   -> /login?account=staff
 //
-// BizWallet is customer-only; managers use the BizPos dashboard.
+// BizEazy Wallet is customer-only; managers use the BizEazy POS dashboard.
 export async function middleware(request: NextRequest) {
   // Start with a passthrough response we can attach refreshed cookies to.
   let response = NextResponse.next({ request });
@@ -66,7 +66,7 @@ export async function middleware(request: NextRequest) {
   }
 
   // Signed in: skip the login screen. One login serves every Biz app, so a
-  // BizPos staff account (no member row) gets an explanation instead.
+  // BizEazy POS staff account (no member row) gets an explanation instead.
   if (isCustomerArea || path === "/" || path === "/login") {
     const { data: member } = await supabase
       .from("members")

@@ -1,5 +1,5 @@
 -- =============================================================================
--- BizWallet — COMPLETE DATABASE SETUP (single, copy-pasteable script)
+-- BizEazy Wallet — COMPLETE DATABASE SETUP (single, copy-pasteable script)
 -- =============================================================================
 -- Combines:
 --   PART 1 — Schema: tables, indexes, triggers, RLS policies

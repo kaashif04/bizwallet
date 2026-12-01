@@ -77,13 +77,13 @@ export default function PromotionSettings({ userId, news: initialNews, stores }:
   return (
     <div className="space-y-8">
       <section>
-        <SectionTitle>From Kissha Wallet</SectionTitle>
+        <SectionTitle>From BizEazy Wallet</SectionTitle>
         <div className="flex items-center gap-3 rounded-2xl bg-white px-4 py-3.5">
           <span className="min-w-0 flex-1">
-            <span className="block text-sm font-bold text-ink-900">Kissha Wallet news</span>
+            <span className="block text-sm font-bold text-ink-900">BizEazy Wallet news</span>
             <span className="block text-xs text-ink-500">New features and app-wide offers</span>
           </span>
-          <Switch on={news} label="Kissha Wallet news" onClick={toggleNews} />
+          <Switch on={news} label="BizEazy Wallet news" onClick={toggleNews} />
         </div>
       </section>
 

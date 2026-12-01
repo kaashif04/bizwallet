@@ -1,13 +1,13 @@
 -- =============================================================================
--- BizWallet on the shared BizPos database (consolidated, replaces everything
+-- BizEazy Wallet on the shared BizEazy POS database (consolidated, replaces everything
 -- in supabase/migrations_legacy/).
 --
--- BizPos owns outlets, profiles (staff), menu_*, modifiers, transactions,
+-- BizEazy POS owns outlets, profiles (staff), menu_*, modifiers, transactions,
 -- guest_orders, customers, ... — this file never creates, alters or drops
--- those. It only adds BizWallet-owned tables plus one trigger on
--- public.transactions (loyalty on completion), as agreed with BizPos.
+-- those. It only adds BizEazy Wallet-owned tables plus one trigger on
+-- public.transactions (loyalty on completion), as agreed with BizEazy POS.
 --
--- Reuses BizPos's public.set_updated_at().
+-- Reuses BizEazy POS's public.set_updated_at().
 -- =============================================================================
 
 do $$ begin
@@ -21,7 +21,7 @@ end $$;
 
 
 -- -----------------------------------------------------------------------------
--- Members (wallet customers + BizWallet portal owners). BizPos `profiles` is
+-- Members (wallet customers + BizEazy Wallet portal owners). BizEazy POS `profiles` is
 -- staff; a member never has a profiles row.
 -- -----------------------------------------------------------------------------
 create table public.members (
@@ -109,7 +109,7 @@ create table public.loyalty_transactions (
   points         integer not null,
   balance_after  integer not null,
   description    text,
-  -- BizPos transactions.id for points earned on a paid order. No FK: BizPos
+  -- BizEazy POS transactions.id for points earned on a paid order. No FK: BizEazy POS
   -- owns that table. Unique = one award per transaction.
   transaction_id uuid unique,
   created_at     timestamptz not null default now()
@@ -265,7 +265,7 @@ end;
 $$;
 revoke all on function public.provision_member(uuid) from public, anon, authenticated;
 
--- Only BizWallet sign-ups become members; BizPos staff sign up with app = 'bizpos'.
+-- Only BizEazy Wallet sign-ups become members; BizEazy POS staff sign up with app = 'bizpos'.
 -- Role is never taken from metadata (owners are promoted by the super admin).
 create or replace function public.handle_new_user()
 returns trigger
@@ -286,9 +286,9 @@ create trigger on_auth_user_created_bizwallet
   after insert on auth.users
   for each row execute function public.handle_new_user();
 
--- OAuth (Google) sign-ups can't carry options.data, so the BizWallet auth
--- callback calls this. Never turns a BizPos staff account into a member; stamps
--- app = 'bizwallet' so BizPos treats the account as a customer.
+-- OAuth (Google) sign-ups can't carry options.data, so the BizEazy Wallet auth
+-- callback calls this. Never turns a BizEazy POS staff account into a member; stamps
+-- app = 'bizwallet' so BizEazy POS treats the account as a customer.
 create or replace function public.ensure_member()
 returns boolean
 language plpgsql
@@ -418,7 +418,7 @@ create trigger loyalty_accounts_check_tier
 
 
 -- -----------------------------------------------------------------------------
--- Loyalty on completion: a BizPos transaction that is paid (status
+-- Loyalty on completion: a BizEazy POS transaction that is paid (status
 -- 'completed') and linked to a member earns 1 point per whole MYR of total.
 -- Fires on member_id too, so a guest who claims after paying still earns.
 -- Idempotent per transaction; never writes to transactions.
@@ -436,7 +436,7 @@ begin
   if v_points <= 0 then return null; end if;
 
   select * into v_account from public.loyalty_accounts where user_id = new.member_id for update;
-  if not found then return null; end if;   -- not a BizWallet member
+  if not found then return null; end if;   -- not a BizEazy Wallet member
 
   insert into public.loyalty_transactions
     (account_id, user_id, type, points, balance_after, description, transaction_id)

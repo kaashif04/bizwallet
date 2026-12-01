@@ -33,7 +33,7 @@ import { CartUpsell, PairNudge, PopularRow, goesWith, type Suggestions } from ".
 import DealsRow from "./DealsRow";
 import type { Deal } from "@/lib/deals";
 
-// ponytail: BizPos's guest_get_menu doesn't return a currency yet; every outlet is MYR today.
+// ponytail: BizEazy POS's guest_get_menu doesn't return a currency yet; every outlet is MYR today.
 const CURRENCY = "MYR";
 
 export default function GuestOrder(
@@ -73,9 +73,9 @@ export default function GuestOrder(
     points: number;
   } | null>(k + "loyalty", null);
 
-  // Keep an open menu in step with BizPos (prices, order, sold out): refetch every
+  // Keep an open menu in step with BizEazy POS (prices, order, sold out): refetch every
   // minute and whenever the phone comes back to the page.
-  // ponytail: polling, not realtime; BizPos's menu tables aren't ours to publish.
+  // ponytail: polling, not realtime; BizEazy POS's menu tables aren't ours to publish.
   useEffect(() => {
     const refresh = () => {
       if (document.visibilityState !== "visible") return;
@@ -238,7 +238,7 @@ export default function GuestOrder(
   }, [items]);
 
   if (loadError) {
-    // ponytail: matches BizPos's "…QR code is not valid." wording; a code from guest_get_menu would be sturdier.
+    // ponytail: matches BizEazy POS's "…QR code is not valid." wording; a code from guest_get_menu would be sturdier.
     const badQr = !!props.token && /not valid/i.test(loadError);
     return (
       <main className="mx-auto flex min-h-dvh max-w-md flex-col items-center justify-center px-6 text-center">
@@ -463,7 +463,7 @@ function CartReview({
   }, [supabase]);
   // null until we know; a guest (false) gives their details before ordering.
   const [signedIn, setSignedIn] = useState<boolean | null>(null);
-  // The member's own RM-off vouchers here: one tap fills the promo box (BizPos takes them like a code).
+  // The member's own RM-off vouchers here: one tap fills the promo box (BizEazy POS takes them like a code).
   // Free-item vouchers stay at the counter.
   const [vouchers, setVouchers] = useState<{ code: string; title: string; value: number | null }[]>([]);
   useEffect(() => {
@@ -500,13 +500,13 @@ function CartReview({
   // Guests paying for a delivery give their phone with the address.
   const payPhone = isDelivery ? ds.phone : phone;
   const payName = isDelivery ? ds.name : name;
-  // Service charge is for dine-in only. The total is exact without SST (BizPos rounds
+  // Service charge is for dine-in only. The total is exact without SST (BizEazy POS rounds
   // the same way); SST depends on which dishes carry it, so then it's confirmed at payment.
   const service =
     !pickup && menu.tax.service_charge_enabled
       ? Math.round((Math.round(cart.totalPrice * 100) * Number(menu.tax.service_charge_rate)) / 100) / 100
       : 0;
-  // BizPos rounds the bill up to the outlet's step (RM50.38 -> RM50.40): show what will be charged.
+  // BizEazy POS rounds the bill up to the outlet's step (RM50.38 -> RM50.40): show what will be charged.
   const stepSen = Math.round(Number(menu.tax.rounding_step ?? 0) * 100);
   const roundUp = (n: number) => {
     const s = Math.round(n * 100);
@@ -605,7 +605,7 @@ function CartReview({
         request_id: requestId.current,
         ...(token ? { table_token: token } : { outlet_id: menu.outlet.id }),
         customer_name: memberName ?? (payName.trim() || (token ? guestLabel() : undefined)),
-        // Guests' contact for the restaurant (BizPos stores it once guest_place_order reads these).
+        // Guests' contact for the restaurant (BizEazy POS stores it once guest_place_order reads these).
         ...(guest && phoneOk(payPhone) && { customer_phone: payPhone.replace(/\D/g, ""), customer_email: email.trim() || undefined }),
         note: note.trim() || undefined,
         pay_now: payNow || undefined,
