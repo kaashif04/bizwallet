@@ -23,8 +23,10 @@ export default function MenuView({
   intro,
   filter,
   homeHref,
+  optionText,
 }: {
   homeHref?: string;
+  optionText?: (item: MenuItem) => string; // its choices (Iced, Kurang manis), so "teh ais" finds Teh Tarik
   title: string;
   subtitle: string;
   logoUrl?: string | null;
@@ -48,6 +50,15 @@ export default function MenuView({
   const groupOf = (c: string) => items.find((i) => i.category === c)?.menuGroup ?? "Other";
 
   const sectionRefs = useRef<Record<string, HTMLElement | null>>({});
+  // Search: every word, in the name or description ("teh ais", "roti telur").
+  const [query, setQuery] = useState<string | null>(null);
+  const words = (query ?? "").trim().toLowerCase().split(/\s+/).filter(Boolean);
+  const found = words.length
+    ? items.filter((i) => {
+        const t = `${i.name} ${i.description ?? ""} ${optionText?.(i) ?? ""}`.toLowerCase();
+        return words.every((w) => t.includes(w));
+      })
+    : [];
   // Inside the Steamboat menu, "Steamboat · Sets" reads just "Sets".
   const label = (c: string) => {
     const g = groupOf(c);
@@ -66,14 +77,60 @@ export default function MenuView({
             <h1 className="truncate text-lg font-bold leading-tight text-slate-900">{title}</h1>
             <span className="block truncate text-xs font-semibold text-accent-700">{subtitle}</span>
           </span>
+          {query === null && (
+            <button
+              type="button"
+              onClick={() => setQuery("")}
+              aria-label="Search the menu"
+              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white text-slate-700 shadow-sm transition active:scale-90"
+            >
+              <svg viewBox="0 0 20 20" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" aria-hidden="true">
+                <circle cx="9" cy="9" r="6" />
+                <path d="M13.5 13.5L17 17" />
+              </svg>
+            </button>
+          )}
           <AccountChip state={account} />
         </div>
 
-        <CategoryBar categories={categories} groups={groups} groupOf={groupOf} label={label} sectionRefs={sectionRefs} />
+        {query !== null ? (
+          <div className="flex items-center gap-2 px-5 pb-3">
+            <input
+              type="search"
+              autoFocus
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Search dishes and drinks"
+              aria-label="Search dishes and drinks"
+              enterKeyHint="search"
+              className="h-11 min-w-0 flex-1 rounded-full bg-white px-4 text-base text-slate-900 shadow-sm outline-none placeholder:text-slate-400"
+            />
+            <button type="button" onClick={() => setQuery(null)} className="h-11 shrink-0 px-2 text-[15px] font-semibold text-brand-700">
+              Cancel
+            </button>
+          </div>
+        ) : (
+          <CategoryBar categories={categories} groups={groups} groupOf={groupOf} label={label} sectionRefs={sectionRefs} />
+        )}
       </div>
 
-      {/* Menu sections */}
-      <div className="space-y-9 px-5 pb-44 pt-6">
+      {query !== null && (
+        <div className="px-5 pb-44 pt-4">
+          {words.length > 0 && found.length === 0 && (
+            <p className="py-16 text-center text-sm text-slate-500">Nothing matches &ldquo;{query.trim()}&rdquo;.</p>
+          )}
+          {found.length > 0 && (
+            <div className="divide-y divide-ink-100 overflow-hidden rounded-3xl bg-white shadow-sm">
+              {found.map((item) => (
+                <MenuItemCard key={item.id} item={item} row currency={currency} onAdd={() => onItemClick(item)} onOpen={() => onItemOpen(item)} />
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Menu sections (kept mounted under a search, so the category bar's positions survive) */}
+      <div className={`space-y-9 px-5 pb-44 pt-6 ${query !== null ? "hidden" : ""}`}>
         {filter}
         {intro}
         {categories.map((cat) => (

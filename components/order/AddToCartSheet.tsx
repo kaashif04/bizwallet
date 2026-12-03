@@ -30,6 +30,8 @@ const choose = (label: string) => {
   return `Choose ${rest.charAt(0).toLowerCase()}${rest.slice(1)}`;
 };
 
+const isSet = (groups: VariantGroup[]) => groups.filter((g) => g.required).length >= 2;
+
 // Groups that take more than one pick take the same option more than once (2× Fish Ball).
 const repeats = (g: VariantGroup) => g.selectionType === "multiple";
 // Picks a required group needs (BizPos: at least min_select, and at least 1).
@@ -62,9 +64,10 @@ export default function AddToCartSheet({
   // A store's combo ("make it a meal") is optional: `item` is the dish or the combo picked.
   const [item, setItem] = useState(dish);
   const groups = groupsByItem[item.id] ?? [];
-  // Two or more choices (a set: dish, side, drink…): one step at a time.
-  const stepped = groups.length >= 2;
-  const [sel, setSel] = useState<Record<string, string[]>>(() => defaultSelection(groups, stepped));
+  // A set (two or more must-picks: dish, side, drink…): one step at a time. A drink with one
+  // must-pick (hot or iced) and a few extras (less sugar, less ice) stays on one page.
+  const stepped = isSet(groups);
+  const [sel, setSel] = useState<Record<string, string[]>>(() => defaultSelection(groups, groups.length >= 2));
   const [step, setStep] = useState(0);
   const [dir, setDir] = useState(1);
 
@@ -134,6 +137,11 @@ export default function AddToCartSheet({
 
   function toggleOption(group: VariantGroup, optionId: string) {
     if (!repeats(group)) {
+      // An extra (less sugar) taps off again.
+      if (!group.required && sel[group.id]?.[0] === optionId) {
+        setSel((prev) => ({ ...prev, [group.id]: [] }));
+        return;
+      }
       setSel((prev) => ({ ...prev, [group.id]: [optionId] }));
       // A single pick answers the step: move on, with a beat to see the tick.
       if (stepped && !last) {
@@ -306,7 +314,7 @@ export default function AddToCartSheet({
                     <h3 className="font-bold text-ink-900">{g.label}</h3>
                     <NeedPill g={g} n={picked(g)} alert={shakeId === g.id} />
                   </div>
-                  <div className="space-y-2">
+                  <div role={repeats(g) ? undefined : "radiogroup"} aria-label={repeats(g) ? undefined : g.label} className={repeats(g) ? "space-y-2" : "grid grid-cols-2 gap-2"}>
                     {g.options.map((o) => (
                       <OptionRow
                         key={o.id}
@@ -597,49 +605,29 @@ function OptionRow({
       </div>
     );
   }
+  // One pick: a compact tile, two to a row, so a drink's sugar / ice / strength fit on one screen.
   return (
-    <label
-      className={`flex cursor-pointer items-center gap-3 rounded-2xl border-2 px-4 py-3 transition active:scale-[0.98] ${
+    <button
+      type="button"
+      role="radio"
+      aria-checked={selected}
+      onClick={onToggle}
+      className={`flex min-h-[3.25rem] items-center gap-2.5 rounded-2xl border-2 px-3 py-2 text-left transition active:scale-[0.97] ${
         selected ? "border-brand-500 bg-brand-50" : "border-slate-100 bg-white hover:border-slate-200"
       }`}
     >
-      <input type={single ? "radio" : "checkbox"} name={group.id} checked={selected} onChange={onToggle} className="sr-only" />
       <span
-        className={`relative flex h-6 w-6 shrink-0 items-center justify-center border-2 transition-colors ${
-          single ? "rounded-full" : "rounded-lg"
-        } ${selected ? "border-brand-500 bg-brand-500" : "border-slate-300"}`}
+        className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 transition-colors ${
+          selected ? "border-brand-500 bg-brand-500" : "border-slate-300"
+        }`}
+        aria-hidden="true"
       >
-        <AnimatePresence>
-          {selected &&
-            (single ? (
-              <motion.span
-                key="dot"
-                initial={{ scale: 0 }}
-                animate={{ scale: 1 }}
-                exit={{ scale: 0 }}
-                transition={{ type: "spring", stiffness: 500, damping: 30 }}
-                className="h-2.5 w-2.5 rounded-full bg-white"
-              />
-            ) : (
-              <motion.svg
-                key="check"
-                initial={{ scale: 0, opacity: 0 }}
-                animate={{ scale: 1, opacity: 1 }}
-                exit={{ scale: 0, opacity: 0 }}
-                transition={{ type: "spring", stiffness: 500, damping: 30 }}
-                viewBox="0 0 12 10"
-                className="h-2.5 w-3 fill-none stroke-white"
-                strokeWidth={2}
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              >
-                <path d="M1 5l3.5 3.5L11 1.5" />
-              </motion.svg>
-            ))}
-        </AnimatePresence>
+        {selected && <span className="h-2 w-2 rounded-full bg-white" />}
       </span>
-      <span className="min-w-0 flex-1 text-[15px] font-semibold text-slate-800">{label}</span>
-      {price && <span className="shrink-0 text-sm font-bold text-slate-600">{price}</span>}
-    </label>
+      <span className="min-w-0 flex-1">
+        <span className="block text-[15px] font-semibold leading-snug text-slate-800">{label}</span>
+        {price && <span className="block text-xs font-bold text-slate-600">{price}</span>}
+      </span>
+    </button>
   );
 }

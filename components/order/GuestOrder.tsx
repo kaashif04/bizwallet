@@ -317,6 +317,7 @@ export default function GuestOrder(
         account={account}
         items={shown}
         currency={CURRENCY}
+        optionText={(i) => (groupsByItem[i.id] ?? []).flatMap((g) => g.options.map((o) => o.label)).join(" ")}
         onItemClick={addSuggested} // the +: no choices goes straight into the cart
         onItemOpen={(i) => i.isAvailable !== false && (setNudge(null), setSheetItem(i))}
         filter={
