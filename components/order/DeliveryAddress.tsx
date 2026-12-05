@@ -9,7 +9,8 @@ import { useEffect, useRef, useState } from "react";
 // geocoders with patchy Malaysian house numbers; swap in Google Places Autocomplete (10k free/month,
 // needs a billing account) if customers still can't find their street.
 
-export type DeliveryInfo = { max_km: number; free_above: number | null; lat: number; lng: number };
+export type DeliverySpot = { name: string; address: string; lat: number; lng: number; note: string | null };
+export type DeliveryInfo = { max_km: number; free_above: number | null; lat: number; lng: number; spots?: DeliverySpot[] };
 export type DeliveryQuote = { id: string; fee: number; distance_km: number; expires_at: string; free_above: number | null; own?: boolean };
 export type DeliveryState = {
   lat: number | null;
@@ -102,6 +103,12 @@ export default function DeliveryAddress({
       localStorage.setItem(LAST, JSON.stringify({ lat: value.lat, lng: value.lng, address: value.address, unit: value.unit }));
     } catch {}
   }, [value.quote, value.lat, value.lng, value.address, value.unit]);
+
+  // A building the owner pinned: exact point, no typing; the customer only adds floor/company.
+  function pickSpot(sp: DeliverySpot) {
+    onChange((d) => ({ ...d, note: d.note || sp.note || "" }));
+    void choose(sp.lat, sp.lng, sp.address && sp.address !== sp.name ? `${sp.name}, ${sp.address}` : sp.name);
+  }
 
   const query = search.trim();
   const [house, setHouse] = useState<string | undefined>(); // stripped house no., when that's what found it
@@ -198,6 +205,23 @@ export default function DeliveryAddress({
         </div>
       ) : (
         <>
+          {!!info.spots?.length && (
+            <div>
+              <p className="mb-1.5 text-xs font-semibold text-ink-500">Nearby offices</p>
+              <div className="flex flex-wrap gap-2">
+                {info.spots.map((sp) => (
+                  <button
+                    key={`${sp.lat},${sp.lng},${sp.name}`}
+                    type="button"
+                    onClick={() => pickSpot(sp)}
+                    className="min-h-11 rounded-xl bg-white px-4 text-sm font-bold text-ink-900 shadow-sm active:scale-95"
+                  >
+                    {sp.name}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
           {last && (
             <button
               type="button"
@@ -281,7 +305,7 @@ export default function DeliveryAddress({
         <input
           value={value.unit}
           onChange={(e) => onChange((d) => ({ ...d, unit: e.target.value }))}
-          placeholder="House no., unit or floor (and street if not above)"
+          placeholder="Floor, unit or house no. (and company)"
           aria-label="Unit, floor or house number"
           maxLength={100}
           className={input}
