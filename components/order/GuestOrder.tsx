@@ -372,6 +372,7 @@ export default function GuestOrder(
             item={sheetItem}
             groupsByItem={groupsByItem}
             currency={CURRENCY}
+            packed={!menu.table}
             onClose={() => setSheetItem(null)}
           />
         )}

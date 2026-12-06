@@ -14,9 +14,13 @@ import { useSheet } from "./useSheet";
 
 // Owner defaults first. One page of choices pre-picks the first required option
 // (fewest taps); the step-by-step builder asks instead, like a kiosk.
-function defaultSelection(groups: VariantGroup[], ask: boolean): Record<string, string[]> {
+// Pickup and delivery are always packed: the "Bungkus" extra is on, and stays on.
+const isBungkus = (g: VariantGroup) => /^bungkus/i.test(g.label);
+
+function defaultSelection(groups: VariantGroup[], ask: boolean, packed = false): Record<string, string[]> {
   return Object.fromEntries(
     groups.map((g) => {
+      if (packed && isBungkus(g) && g.options[0]) return [g.id, [g.options[0].id]];
       const defaults = g.options.filter((o) => o.isDefault).map((o) => o.id);
       if (defaults.length) return [g.id, defaults];
       return [g.id, !ask && g.selectionType === "single" && g.required && g.options[0] ? [g.options[0].id] : []];
@@ -50,11 +54,14 @@ export default function AddToCartSheet({
   item: dish,
   groupsByItem,
   currency,
+  packed = false,
   onClose,
 }: {
   item: MenuItem;
   groupsByItem: Record<string, VariantGroup[]>;
   currency: string;
+  /** Pickup or delivery: Bungkus is picked for them. */
+  packed?: boolean;
   onClose: () => void;
 }) {
   const cart = useCart();
@@ -67,7 +74,7 @@ export default function AddToCartSheet({
   // A set (two or more must-picks: dish, side, drink…): one step at a time. A drink with one
   // must-pick (hot or iced) and a few extras (less sugar, less ice) stays on one page.
   const stepped = isSet(groups);
-  const [sel, setSel] = useState<Record<string, string[]>>(() => defaultSelection(groups, groups.length >= 2));
+  const [sel, setSel] = useState<Record<string, string[]>>(() => defaultSelection(groups, groups.length >= 2, packed));
   const [step, setStep] = useState(0);
   const [dir, setDir] = useState(1);
 
@@ -80,7 +87,7 @@ export default function AddToCartSheet({
     const g = groupsByItem[to.id] ?? [];
     setQty(lineOf(to)?.quantity ?? 1);
     setItem(to);
-    setSel(defaultSelection(g, g.length >= 2));
+    setSel(defaultSelection(g, g.length >= 2, packed));
     setStep(0);
   }
   const versions = dish.combos?.length ? [{ ...dish, combos: undefined }, ...dish.combos] : null;
@@ -136,6 +143,7 @@ export default function AddToCartSheet({
   }
 
   function toggleOption(group: VariantGroup, optionId: string) {
+    if (packed && isBungkus(group)) return; // always packed for pickup and delivery
     if (!repeats(group)) {
       // An extra (less sugar) taps off again.
       if (!group.required && sel[group.id]?.[0] === optionId) {
