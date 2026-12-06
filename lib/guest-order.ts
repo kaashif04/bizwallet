@@ -12,6 +12,8 @@ export type GuestMenu = {
     service_charge_enabled: boolean;
     service_charge_rate: number;
     rounding_step?: number | null; // the bill is rounded up to this step (e.g. 0.05)
+    small_order_min?: number | null; // online payments under this food total pay small_order_fee (null/0 = off)
+    small_order_fee?: number | null;
   };
   categories: { id: string; name: string; menu_group?: string | null }[]; // menu_group: top-level tab (Chinese / Steamboat / Beverages); null = no tabs
   items: {

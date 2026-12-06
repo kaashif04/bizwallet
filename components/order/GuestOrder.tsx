@@ -517,6 +517,9 @@ function CartReview({
   const due = menu.tax.sst_enabled ? null : roundUp(cart.totalPrice + service);
   const charges = [service > 0 && "service charge", menu.tax.sst_enabled && "SST"].filter(Boolean);
   const payNow = pickup || payWith !== "counter";
+  // Same rule as guest_place_order: online payments under the branch's minimum (food only) pay a small fee.
+  const smallMin = Number(menu.tax.small_order_min ?? 0);
+  const smallFee = payNow && smallMin && cart.totalPrice < smallMin ? Number(menu.tax.small_order_fee ?? 0) : 0;
   // Closed now: tables can't order, delivery is off, and pickup needs a later time (none = wait till it opens).
   const shut = !!closed && !(pickup && pickupAt);
   // A combo is an ordinary menu item, so the promo quote prices it by its own id.
@@ -558,7 +561,7 @@ function CartReview({
   const shown = promo
     ? { sub: Number(promo.subtotal), disc: Number(promo.discount), service: Number(promo.service), sst: Number(promo.sst), total: Number(promo.total) as number | null }
     : { sub: cart.totalPrice, disc: 0, service, sst: 0, total: due };
-  const grand = shown.total === null ? null : Math.round((shown.total + deliveryFee) * 100) / 100;
+  const grand = shown.total === null ? null : Math.round((shown.total + deliveryFee + smallFee) * 100) / 100;
   const methods = (
     [
       onlinePay && (["fpx", "Pay now", "Online banking"] as const),
@@ -569,7 +572,7 @@ function CartReview({
   const guest = signedIn === false;
   // Points are on what's paid, as the points trigger counts it: after the discount, with
   // service charge and SST, plus the delivery fee.
-  const paid = (shown.total ?? shown.sub - shown.disc + shown.service + shown.sst) + deliveryFee;
+  const paid = (shown.total ?? shown.sub - shown.disc + shown.service + shown.sst) + deliveryFee + smallFee;
   const earns = pointsPerRm !== null ? Math.floor(paid * pointsPerRm) : 0;
 
   async function place() {
@@ -956,7 +959,7 @@ function CartReview({
           </p>
         )}
 
-        {(shown.disc > 0 || shown.service > 0 || isDelivery) && (
+        {(shown.disc > 0 || shown.service > 0 || isDelivery || smallFee > 0) && (
           <div className="mt-5 space-y-1 text-sm text-ink-500">
             <div className="flex justify-between">
               <span>Subtotal</span>
@@ -1000,6 +1003,27 @@ function CartReview({
                 </span>
               </div>
             )}
+            {smallFee > 0 && (
+              <>
+                <div className="flex justify-between">
+                  <span>Small order fee</span>
+                  <span className="tabular-nums">
+                    {sym}
+                    {smallFee.toFixed(2)}
+                  </span>
+                </div>
+                <div className="rounded-2xl bg-ink-50 px-4 py-3" role="status">
+                  <p className="text-sm font-semibold text-ink-800">
+                    Add{" "}
+                    <span className="font-bold tabular-nums text-brand-700">
+                      {sym}
+                      {(smallMin - cart.totalPrice).toFixed(2)}
+                    </span>{" "}
+                    more to skip this fee.
+                  </p>
+                </div>
+              </>
+            )}
           </div>
         )}
         {shown.total !== null && Math.abs(shown.total - (shown.sub - shown.disc + shown.service + shown.sst)) >= 0.005 && (
@@ -1011,11 +1035,11 @@ function CartReview({
             </span>
           </div>
         )}
-        <div className={`flex items-baseline justify-between ${shown.disc > 0 || shown.service > 0 || isDelivery ? "mt-2 border-t border-ink-100 pt-2" : "mt-5"}`}>
+        <div className={`flex items-baseline justify-between ${shown.disc > 0 || shown.service > 0 || isDelivery || smallFee > 0 ? "mt-2 border-t border-ink-100 pt-2" : "mt-5"}`}>
           <span className="text-sm text-ink-600">{grand !== null ? "Total" : "Subtotal"}</span>
           <span className="text-2xl font-bold tabular-nums text-ink-900">
             {sym}
-            {(grand ?? shown.sub + deliveryFee).toFixed(2)}
+            {(grand ?? shown.sub + deliveryFee + smallFee).toFixed(2)}
           </span>
         </div>
         <p className="mt-1 text-xs text-ink-500">
