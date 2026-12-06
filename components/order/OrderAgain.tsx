@@ -16,17 +16,19 @@ export default function OrderAgain({
   byId,
   groupsByItem,
   currency,
+  packed = false,
   onView,
 }: {
   order: PastOrder;
   byId: Map<string, MenuItem>;
   groupsByItem: Record<string, VariantGroup[]>;
   currency: string;
+  packed?: boolean;
   onView: () => void;
 }) {
   const cart = useCart();
   const [done, setDone] = useState<{ added: number; missing: number } | null>(null);
-  const { lines, missing, total } = rebuild(order, byId, groupsByItem);
+  const { lines, missing, total } = rebuild(order, byId, groupsByItem, packed);
   if (!lines.length) return null;
 
   const summary = order.items.map((l) => (l.quantity > 1 ? `${l.quantity}× ${l.name}` : l.name)).join(", ");

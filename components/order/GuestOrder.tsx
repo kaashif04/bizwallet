@@ -219,7 +219,7 @@ export default function GuestOrder(
   useEffect(() => {
     if (againDone.current || !lastOrder || !items.length || !location.search.includes("again=1")) return;
     againDone.current = true;
-    const { lines } = rebuild(lastOrder, new Map(items.map((i) => [i.id, i])), groupsByItem);
+    const { lines } = rebuild(lastOrder, new Map(items.map((i) => [i.id, i])), groupsByItem, !menu?.table);
     lines.forEach((l) => cart.add(l.item, l.qty, l.sels));
     history.replaceState(history.state, "", location.pathname);
     if (lines.length) setReviewing(true);
@@ -325,7 +325,7 @@ export default function GuestOrder(
             <>
               {props.closed && <ClosedNotice {...props.closed} table={!!props.token} />}
               {lastOrder && (
-                <OrderAgain order={lastOrder} byId={byId} groupsByItem={groupsByItem} currency={CURRENCY} onView={() => setReviewing(true)} />
+                <OrderAgain order={lastOrder} byId={byId} groupsByItem={groupsByItem} currency={CURRENCY} packed={!menu.table} onView={() => setReviewing(true)} />
               )}
               {hasVeg && <VegToggle on={vegOnly} onChange={setVegOnly} />}
             </>

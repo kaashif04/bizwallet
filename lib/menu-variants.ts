@@ -13,3 +13,6 @@ export type VariantGroup = {
   maxSelect?: number | null; // null or > 1: the same option can be picked more than once
   options: VariantOption[];
 };
+
+// Pickup and delivery are always packed: the "Bungkus" extra is picked for them.
+export const isBungkus = (g: VariantGroup) => /^bungkus/i.test(g.label);

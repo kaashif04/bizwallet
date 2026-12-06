@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion, useDragControls } from "framer-motion";
 import { pickSummary, type MenuItem, type VariantSelection } from "@/lib/order-types";
-import type { VariantGroup } from "@/lib/menu-variants";
+import { isBungkus, type VariantGroup } from "@/lib/menu-variants";
 import { currencySymbol } from "@/lib/format";
 import { useCart } from "./cart-context";
 import DishNote from "./DishNote";
@@ -14,9 +14,6 @@ import { useSheet } from "./useSheet";
 
 // Owner defaults first. One page of choices pre-picks the first required option
 // (fewest taps); the step-by-step builder asks instead, like a kiosk.
-// Pickup and delivery are always packed: the "Bungkus" extra is on, and stays on.
-const isBungkus = (g: VariantGroup) => /^bungkus/i.test(g.label);
-
 function defaultSelection(groups: VariantGroup[], ask: boolean, packed = false): Record<string, string[]> {
   return Object.fromEntries(
     groups.map((g) => {
