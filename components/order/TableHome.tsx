@@ -334,7 +334,9 @@ function YourTable({ orders, canCallBill }: { orders: GuestOrderStatus[]; canCal
                 ? ["Waiting for the restaurant", -1]
                 : o.status === "cancelled"
                   ? ["Cancelled by the restaurant", -1]
-                  : KITCHEN[o.kitchen_status ?? "queued"];
+                  : o.kitchen_marks_ready === false && o.kitchen_status === "served"
+                    ? ["Completed", 2]
+                    : KITCHEN[o.kitchen_status ?? "queued"];
           const count = o.items.reduce((n, it) => n + it.quantity, 0);
           return (
             <Link key={o.id} href={`/order/status/${o.id}`} className="block px-4 py-3.5 transition hover:bg-ink-50">

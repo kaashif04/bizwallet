@@ -66,7 +66,7 @@ export type TableHome = {
 export type TableCall = { kind: "staff" | "bill"; at: string };
 
 // The table's open bill as the phones at the table see it (guest_table_bill).
-export type BillShare = { mode: "all" } | { mode: "equal"; of: number } | { mode: "items"; items: string[] };
+export type BillShare = { mode: "mine" } | { mode: "all" } | { mode: "equal"; of: number } | { mode: "items"; items: string[] }; // equal/items only on old payments
 export type TableBill =
   | { table: string; open: false }
   | {
@@ -84,8 +84,11 @@ export type TableBill =
       paid_at_counter?: number; // part payments already taken at the till
       remaining: number; // after app and till payments
       held: number; // someone is at the payment page right now
+      my_due: number; // what "Pay my order" costs now (0 = nothing of mine unpaid)
+      can_pay_all: boolean; // nobody has paid any part yet
+      kitchen_marks_ready?: boolean;
       // parent_id: this line is a part of another line (a set's dishes, or made at another counter); the POS nests it.
-      items: { id: string; name: string; quantity: number; line_total: number; options: string | null; paid: boolean; parent_id?: string | null }[];
+      items: { id: string; name: string; quantity: number; line_total: number; options: string | null; paid: boolean; parent_id?: string | null; who?: string; mine?: boolean }[];
       // booking: a booking deposit paid before the bill (taken off it), not a share.
       payments: { amount: number; at: string; share?: BillShare; mine: boolean; booking?: boolean }[];
       booking_credit?: number; // booking deposits already taken off this bill
@@ -122,6 +125,12 @@ export type GuestOrderStatus = {
   // Items staff voided from this order (the rest of the order goes ahead).
   cancelled_items?: { name: string; quantity: number; options: string | null; reason: string | null; at: string }[];
   kitchen_status: "queued" | "preparing" | "ready" | "served" | null;
+  kitchen_marks_ready?: boolean; // false: the kitchen goes preparing -> served, never "ready"
+  // Once the whole table is paid: the full table order.
+  table_bill?: {
+    total: number;
+    items: { name: string; quantity: number; line_total: number; options: string | null; parent_id: string | null; who: string; mine: boolean }[];
+  } | null;
   paid: boolean;
   table_due?: number | null; // still to pay at the counter for this table (open bill)
   member_linked: boolean;

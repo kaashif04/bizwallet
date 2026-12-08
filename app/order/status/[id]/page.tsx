@@ -41,7 +41,9 @@ const DELIVERY: Record<string, string> = {
 
 function stepOf(o: GuestOrderStatus): number {
   if (o.status !== "accepted") return -1;
-  return Math.max(0, TRACK.findIndex((t) => t.key === (o.kitchen_status ?? "queued")));
+  const i = Math.max(0, TRACK.findIndex((t) => t.key === (o.kitchen_status ?? "queued")));
+  // No "Ready" step when the kitchen doesn't mark it: served is the third (Completed) step.
+  return o.kitchen_marks_ready === false && i === 3 ? 2 : i;
 }
 
 export default function GuestOrderStatusPage({ params }: { params: { id: string } }) {
@@ -244,7 +246,9 @@ export default function GuestOrderStatusPage({ params }: { params: { id: string 
           ? order.delivery
             ? order.delivery.own ? "Ready. Our rider is heading out soon." : "Ready. Your driver picks it up soon."
             : "Ready. Collect it at the counter."
-          : STEPS[order.kitchen_status ?? "queued"];
+          : order.kitchen_marks_ready === false && order.kitchen_status === "served"
+            ? "Completed"
+            : STEPS[order.kitchen_status ?? "queued"];
   const stage: OrbStage =
     order.status === "rejected" || order.status === "cancelled"
       ? "rejected"
@@ -365,6 +369,7 @@ export default function GuestOrderStatusPage({ params }: { params: { id: string 
       {!ended && (
         <Track
           // A delivery's last step is the driver on the way (from Lalamove), not a counter collection.
+          third={order.kitchen_marks_ready === false ? "Completed" : "Ready"}
           step={order.delivery && ["picked_up", "completed"].includes(order.delivery.status) ? 3 : step}
           last={order.table_label ? null : order.delivery ? "On the way" : "Collected"}
         />
@@ -464,6 +469,48 @@ export default function GuestOrderStatusPage({ params }: { params: { id: string 
         </>
       )}
 
+      {order.table_bill ? (
+        <section className="mt-6 rounded-2xl bg-white px-4 py-3">
+          <p className="flex justify-between text-sm font-bold text-ink-900">
+            <span>Table order</span>
+            <span className="text-emerald-700">Paid in full</span>
+          </p>
+          <ul className="mt-2 divide-y divide-ink-100">
+            {order.table_bill.items.map((i, n) =>
+              i.parent_id ? (
+                <li key={n} className="py-1 pl-3 text-xs text-slate-500">
+                  {i.quantity} × {i.name}
+                </li>
+              ) : (
+                <li key={n} className="flex justify-between gap-4 py-3 text-sm">
+                  <span className="min-w-0">
+                    <span className="font-medium text-slate-900">
+                      {i.quantity} × {i.name}
+                    </span>
+                    {i.mine ? (
+                      <span className="ml-2 rounded-full bg-brand-50 px-2 py-0.5 text-xs font-semibold text-brand-700">You</span>
+                    ) : (
+                      <span className="ml-2 text-xs text-slate-500">{i.who}</span>
+                    )}
+                    {i.options && <span className="block text-xs text-slate-500">{i.options}</span>}
+                  </span>
+                  <span className="shrink-0 tabular-nums text-slate-700">
+                    {sym}
+                    {Number(i.line_total).toFixed(2)}
+                  </span>
+                </li>
+              )
+            )}
+          </ul>
+          <p className="flex justify-between border-t border-ink-100 pt-3 text-sm font-bold text-ink-900">
+            <span>Total</span>
+            <span className="tabular-nums">
+              {sym}
+              {Number(order.table_bill.total).toFixed(2)}
+            </span>
+          </p>
+        </section>
+      ) : (
       <ul className="mt-6 divide-y divide-ink-100 rounded-2xl bg-white px-4">
         {order.items.map((i, n) => (
           <li key={n} className="flex justify-between gap-4 py-3 text-sm">
@@ -496,6 +543,7 @@ export default function GuestOrderStatusPage({ params }: { params: { id: string 
           </li>
         ))}
       </ul>
+      )}
       {Number(order.amount_due ?? 0) > Number(order.subtotal) ? (
         <div className="mt-3 space-y-1 px-4 text-sm">
           <div className="flex justify-between text-ink-500">
@@ -637,8 +685,9 @@ export default function GuestOrderStatusPage({ params }: { params: { id: string 
 }
 
 // The kitchen stops at Ready. Pickups add Collected (POS staff tap it), deliveries On the way.
-function Track({ step, last }: { step: number; last: string | null }) {
-  const steps = last ? [...TRACK.slice(0, 3), { key: "last", label: last }] : TRACK.slice(0, 3);
+function Track({ step, last, third }: { step: number; last: string | null; third: string }) {
+  const first = [TRACK[0], TRACK[1], { key: "ready", label: third }];
+  const steps = last ? [...first, { key: "last", label: last }] : first;
   return (
     <ol className={`mt-6 grid gap-2 ${last ? "grid-cols-4" : "grid-cols-3"}`} aria-label="Order progress">
       {steps.map((t, i) => {
