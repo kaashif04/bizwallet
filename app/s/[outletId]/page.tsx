@@ -5,7 +5,7 @@ import { billplzEnabled } from "@/lib/billplz";
 import { googleWalletEnabled } from "@/lib/google-wallet";
 import { currencySymbol } from "@/lib/format";
 import { DAYS, clock, klNow, openLabel, orderingStatus, type StoreHours } from "@/lib/hours";
-import { outletLogos, pickupSlots, type Banner, type PickupOutlet } from "@/lib/guest-order";
+import { outletLogos, outletNames, pickupSlots, type Banner, type PickupOutlet } from "@/lib/guest-order";
 import type { Place, Reward, Voucher } from "@/lib/places";
 import BranchLogo from "@/components/order/BranchLogo";
 import BannerCarousel from "@/components/order/BannerCarousel";
@@ -56,14 +56,20 @@ export default async function StorePage({
     user ? supabase.from("members").select("full_name").maybeSingle() : Promise.resolve({ data: null }),
     supabase
       .from("loyalty_rewards")
-      .select("id,company_id,name,description,points_cost,kind,value")
+      .select("id,company_id,name,description,points_cost,kind,value,outlet_id")
       .eq("is_active", true)
       .eq("company_id", store.company_id)
+      // This branch's rewards plus the all-branch ones.
+      .or(`outlet_id.is.null,outlet_id.eq.${store.id}`)
       .order("sort_order")
       .order("points_cost"),
     supabase.from("loyalty_programs").select("is_enabled,points_per_rm").eq("company_id", store.company_id).maybeSingle(),
   ]);
-  const rewards = (rewardRows ?? []) as Reward[];
+  const branchNames = await outletNames(supabase);
+  const rewards = ((rewardRows ?? []) as (Reward & { outlet_id: string | null })[]).map((r) => ({
+    ...r,
+    outlet_name: r.outlet_id ? branchNames.get(r.outlet_id) ?? null : null,
+  }));
   const { data: invite } = member
     ? await supabase.rpc("wallet_referral_code", { p_company: store.company_id })
     : { data: null };
@@ -73,7 +79,7 @@ export default async function StorePage({
         supabase.rpc("wallet_my_places"),
         supabase
           .from("vouchers")
-          .select("id,company_id,code,title,created_at,status,kind,value,used_at")
+          .select("id,company_id,code,title,created_at,status,kind,value,used_at,reward_id")
           .eq("user_id", user!.id)
           .eq("company_id", store.company_id)
           .or(`status.eq.active,used_at.gte."${new Date(Date.now() - 30 * 86_400_000).toISOString()}"`)
@@ -97,6 +103,17 @@ export default async function StorePage({
           .maybeSingle(),
       ])
     : [{ data: null }, { data: null }, { data: null }, { data: null }];
+  // A voucher is limited to the branch its reward is (the till enforces it).
+  const vRows = (voucherRows ?? []) as (Voucher & { reward_id: string | null })[];
+  const rewardIds = vRows.map((v) => v.reward_id).filter((id): id is string => !!id);
+  const { data: vRewards } = rewardIds.length
+    ? await supabase.from("loyalty_rewards").select("id,outlet_id").in("id", rewardIds)
+    : { data: [] };
+  const rewardOutlet = new Map((vRewards ?? []).map((r) => [r.id, r.outlet_id]));
+  const vouchers = vRows.map((v) => {
+    const o = v.reward_id ? rewardOutlet.get(v.reward_id) : null;
+    return { ...v, outlet_name: o ? branchNames.get(o) ?? null : null };
+  });
   const again = lastOrder as { created_at: string; items: { name: string; quantity: number }[] } | null;
   const place = ((placeData ?? []) as Place[]).find((p) => p.company_id === store.company_id) ?? null;
   const loyaltyOn = program?.is_enabled !== false;
@@ -229,7 +246,7 @@ export default async function StorePage({
               <PointsCard
                 place={place}
                 rewards={rewards}
-                vouchers={(voucherRows ?? []) as Voucher[]}
+                vouchers={vouchers}
                 userId={user!.id}
                 googleWallet={googleWalletEnabled() ? `/api/wallet/google?outlet=${store.id}` : undefined}
                 open={!!searchParams.rewards}
@@ -414,7 +431,10 @@ function JoinCard({
         <ul className="divide-y divide-ink-100 border-t border-ink-100">
           {rewards.map((r) => (
             <li key={r.id} className="flex items-center justify-between gap-3 px-5 py-3 text-sm">
-              <span className="font-semibold text-ink-900">{r.name}</span>
+              <span className="min-w-0">
+                <span className="block font-semibold text-ink-900">{r.name}</span>
+                {r.outlet_name && <span className="block text-xs text-ink-500">Only at {r.outlet_name}</span>}
+              </span>
               <span className="shrink-0 tabular-nums text-ink-500">{r.points_cost.toLocaleString()} pts</span>
             </li>
           ))}

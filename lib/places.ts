@@ -21,6 +21,7 @@ export type Reward = {
   points_cost: number;
   kind: string;
   value: number | null;
+  outlet_name?: string | null; // set when the reward is limited to one branch
 };
 
 export type Voucher = {
@@ -33,6 +34,7 @@ export type Voucher = {
   kind: string | null; // voucher (RM off) | free_item
   value: number | null;
   used_at: string | null;
+  outlet_name?: string | null; // set when its reward is limited to one branch
 };
 
 // Customers know the restaurants, not the company behind them: "A1 Bistro & Kiya's

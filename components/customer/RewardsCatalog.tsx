@@ -176,6 +176,7 @@ export default function RewardsCatalog({
                               {r.description}
                             </p>
                           )}
+                          {r.outlet_name && <p className="text-xs font-semibold text-ink-500">Only at {r.outlet_name}</p>}
                           <p className="mt-0.5 text-sm font-bold text-brand-700">
                             {r.points_cost.toLocaleString()} pts
                           </p>
@@ -225,6 +226,7 @@ function VoucherCard({ v }: { v: Voucher }) {
           {worth && worth.toLowerCase() !== v.title.toLowerCase() && (
             <p className="text-xs font-semibold text-brand-700">{worth}</p>
           )}
+          {v.outlet_name && <p className="text-xs font-semibold text-ink-500">Only at {v.outlet_name}</p>}
         </div>
         <span
           className={`shrink-0 rounded-full px-2.5 py-1 text-2xs font-bold ${

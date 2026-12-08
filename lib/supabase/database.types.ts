@@ -1938,6 +1938,7 @@ export type Database = {
           is_active: boolean
           kind: string
           name: string
+          outlet_id: string | null
           points_cost: number
           sort_order: number
           value: number | null
@@ -1950,6 +1951,7 @@ export type Database = {
           is_active?: boolean
           kind?: string
           name: string
+          outlet_id?: string | null
           points_cost: number
           sort_order?: number
           value?: number | null
