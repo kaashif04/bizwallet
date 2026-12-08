@@ -81,7 +81,8 @@ export type TableBill =
       rounding: number;
       total: number;
       paid: number; // paid in the app
-      remaining: number;
+      paid_at_counter?: number; // part payments already taken at the till
+      remaining: number; // after app and till payments
       held: number; // someone is at the payment page right now
       // parent_id: this line is a part of another line (a set's dishes, or made at another counter); the POS nests it.
       items: { id: string; name: string; quantity: number; line_total: number; options: string | null; paid: boolean; parent_id?: string | null }[];

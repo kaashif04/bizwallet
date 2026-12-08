@@ -157,7 +157,7 @@ export default function BillSplit({ token, canPay }: { token: string; canPay: bo
   const amount = Math.min(left, (mode === "all" ? sen(left) : mode === "equal" ? shareSen : itemsSen) / 100);
   const tooSmall = amount > 0 && amount < 1 && amount < left;
   const equalPaid = bill.payments.filter((p) => p.share?.mode === "equal" && p.share.of === of).length;
-  const pct = bill.total > 0 ? Math.min(100, (bill.paid / bill.total) * 100) : 0;
+  const pct = bill.total > 0 ? Math.min(100, ((bill.paid + (bill.paid_at_counter ?? 0)) / bill.total) * 100) : 0;
   const share: BillShare = mode === "equal" ? { mode, of } : mode === "items" ? { mode, items: Array.from(picked) } : { mode };
   const ratio = sen(bill.subtotal) > 0 ? bill.total / bill.subtotal : 1;
 
@@ -167,7 +167,8 @@ export default function BillSplit({ token, canPay }: { token: string; canPay: bo
     const { data, error } = await supabase.rpc("wallet_bill_pay_start", { p_token: token, p_share: share });
     if (error) {
       setPaying(false);
-      setError(error.message);
+      // The till took part of the bill since this screen last refreshed.
+      setError(/amount|exceed|above|more than|left|remaining/i.test(error.message) ? "Part of this bill was just paid at the counter. Refresh to see what's left" : error.message);
       return load();
     }
     remember((data as { id: string }).id);
@@ -221,6 +222,7 @@ export default function BillSplit({ token, canPay }: { token: string; canPay: bo
           of {money(bill.total)}
           {bill.paid > 0 && ` · ${money(bill.paid)} paid in the app`}
         </p>
+        {(bill.paid_at_counter ?? 0) > 0 && <p className="mt-0.5 text-sm text-ink-500">Paid at counter {money(bill.paid_at_counter!)}</p>}
         <div className="mt-4 h-2 overflow-hidden rounded-full bg-ink-100" aria-hidden="true">
           <motion.div className="h-full rounded-full bg-marple" initial={false} animate={{ width: `${pct}%` }} transition={{ duration: 0.4 }} />
         </div>
