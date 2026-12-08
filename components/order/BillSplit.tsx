@@ -219,7 +219,7 @@ export default function BillSplit({ token, canPay }: { token: string; canPay: bo
                 <span>
                   {p.booking
                     ? "Booking deposit"
-                    : `${p.mine ? "You" : "Someone"} paid ${p.share?.mode === "equal" ? `1 of ${p.share.of} shares` : p.share?.mode === "items" ? "their items" : "the rest"}`}
+                    : `${p.mine ? "You" : "Someone"} paid ${p.share?.mode === "equal" ? `1 of ${p.share.of} shares` : p.share?.mode === "items" ? "their items" : p.share?.mode === "mine" ? "their order" : p.share?.mode === "all" ? "the whole bill" : "the rest"}`}
                 </span>
                 <span className="tabular-nums">{money(p.amount)}</span>
               </li>
