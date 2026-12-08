@@ -110,7 +110,7 @@ export default function RewardsCatalog({
                 {success.reward} unlocked
               </h3>
               <p className="mt-1 text-sm text-slate-500">
-                Show this code at the counter:
+                Use it in the app or at the counter:
               </p>
               <div className="mt-4 rounded-2xl border-2 border-dashed border-brand-300 bg-brand-50 px-6 py-4 font-mono text-2xl font-bold tracking-widest text-brand-700">
                 {success.code}
@@ -260,7 +260,7 @@ function VoucherCard({ v }: { v: Voucher }) {
         {copied ? "Copied" : v.code}
       </button>
       <p className="mt-2 text-center text-xs text-ink-500">
-        {active ? "Show this code at the counter" : "Already used"}
+        {active ? "Use in the app or at the counter" : "Already used"}
       </p>
     </li>
   );

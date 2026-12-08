@@ -465,8 +465,7 @@ function CartReview({
   }, [supabase]);
   // null until we know; a guest (false) gives their details before ordering.
   const [signedIn, setSignedIn] = useState<boolean | null>(null);
-  // The member's own RM-off vouchers here: one tap fills the promo box (BizEazy POS takes them like a code).
-  // Free-item vouchers stay at the counter.
+  // The member's own vouchers here (RM off or a free item): one tap fills the promo box.
   const [vouchers, setVouchers] = useState<{ code: string; title: string; value: number | null }[]>([]);
   useEffect(() => {
     if (!signedIn || !companyId) return;
@@ -475,7 +474,7 @@ function CartReview({
       .select("code, title, value, kind")
       .eq("company_id", companyId)
       .eq("status", "active")
-      .then(({ data }) => setVouchers((data ?? []).filter((v) => v.kind !== "free_item")));
+      .then(({ data }) => setVouchers(data ?? []));
   }, [supabase, signedIn, companyId]);
   // Paying online is the default (pickup always); the counter is the fallback.
   const [payWith, setPayWith] = useState<"counter" | "fpx">(onlinePay || !token ? "fpx" : "counter");
