@@ -64,7 +64,7 @@ export default async function StorePage({
       .or(`outlet_id.is.null,outlet_id.eq.${store.id}`)
       .order("sort_order")
       .order("points_cost"),
-    supabase.from("loyalty_programs").select("is_enabled,points_per_rm,birthday_reward_id").eq("company_id", store.company_id).maybeSingle(),
+    supabase.from("loyalty_programs").select("is_enabled,points_per_rm,birthday_reward_id,details_bonus_points").eq("company_id", store.company_id).maybeSingle(),
   ]);
   const branchNames = await outletNames(supabase);
   const rewards = ((rewardRows ?? []) as (Reward & { outlet_id: string | null })[]).map((r) => ({
@@ -72,9 +72,15 @@ export default async function StorePage({
     outlet_name: r.outlet_id ? branchNames.get(r.outlet_id) ?? null : null,
   }));
   // The birthday treat (BizPos sends it in the birthday month to members who get offers).
-  const { data: birthdayGift } = member && program?.birthday_reward_id
-    ? await supabase.from("loyalty_rewards").select("name").eq("id", program.birthday_reward_id).maybeSingle()
-    : { data: null };
+  const [{ data: birthdayGift }, { data: joined }] = member
+    ? await Promise.all([
+        program?.birthday_reward_id
+          ? supabase.from("loyalty_rewards").select("name").eq("id", program.birthday_reward_id).maybeSingle()
+          : Promise.resolve({ data: null }),
+        // Answered this restaurant's offers question? Got the details bonus? (RLS: own rows.)
+        supabase.from("company_members").select("consent_at,details_bonus_at").eq("company_id", store.company_id).eq("member_id", user!.id).maybeSingle(),
+      ])
+    : [{ data: null }, { data: null }];
   const { data: invite } = member
     ? await supabase.rpc("wallet_referral_code", { p_company: store.company_id })
     : { data: null };
@@ -268,7 +274,13 @@ export default async function StorePage({
           {carded && (
             <DetailsNudge
               data={{ phone: member!.phone ?? "", dateOfBirth: member!.date_of_birth, marketingConsent: member!.marketing_consent }}
-              place={{ companyId: store.company_id, name: store.name, consent: place!.marketing_consent, birthdayGift: birthdayGift?.name ?? null }}
+              place={{
+                companyId: store.company_id,
+                name: store.name,
+                answered: place!.marketing_consent || !!joined?.consent_at,
+                birthdayGift: birthdayGift?.name ?? null,
+                bonus: joined?.details_bonus_at ? 0 : Number(program?.details_bonus_points ?? 0),
+              }}
             />
           )}
 

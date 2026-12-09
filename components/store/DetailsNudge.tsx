@@ -29,7 +29,11 @@ export default function DetailsNudge({ data, place }: { data: ProfileCompletionD
   return (
     <section className="rounded-3xl bg-white p-4 shadow-sm">
       <p className="text-base font-bold text-ink-900">
-        {gift ? `Get ${place.birthdayGift} on your birthday` : `Get more from ${place.name}`}
+        {place.bonus > 0
+          ? `Get ${place.bonus.toLocaleString()} points for your details`
+          : gift
+            ? `Get ${place.birthdayGift} on your birthday`
+            : `Get more from ${place.name}`}
       </p>
       <p className="mt-1 text-sm text-ink-600">
         {[

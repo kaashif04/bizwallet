@@ -42,7 +42,7 @@ export default function PromotionSettings({ userId, news: initialNews, stores }:
     setError(null);
     const changed = stores.filter((s) => next[s.companyId] !== before[s.companyId]);
     const results = await Promise.all(
-      changed.map((s) => supabase.rpc("set_company_consent", { p_company: s.companyId, p_consent: next[s.companyId] }))
+      changed.map((s) => supabase.rpc("set_company_consent", { p_company: s.companyId, p_consent: next[s.companyId], p_wording: `Offers from stores: ${s.name}` }))
     );
     const failed = results.find((r) => r.error);
     if (failed) {

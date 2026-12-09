@@ -794,6 +794,9 @@ export type Database = {
         Row: {
           company_id: string
           consent_at: string | null
+          consent_channel: string | null
+          consent_wording: string | null
+          details_bonus_at: string | null
           joined_at: string
           marketing_consent: boolean
           member_id: string
@@ -1863,11 +1866,14 @@ export type Database = {
       }
       loyalty_programs: {
         Row: {
+          app_pay_points_multiplier: number
           birthday_reward_id: string | null
           company_id: string
+          details_bonus_points: number
           is_enabled: boolean
           points_per_rm: number
           referral_points: number | null
+          tier_period: string
           updated_at: string
           welcome_points: number
           welcome_reward_id: string | null
@@ -8032,7 +8038,7 @@ export type Database = {
         Returns: undefined
       }
       set_company_consent: {
-        Args: { p_company: string; p_consent: boolean }
+        Args: { p_company: string; p_consent: boolean; p_wording?: string }
         Returns: undefined
       }
       set_item_availability: { Args: { p_payload: Json }; Returns: Json }

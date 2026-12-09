@@ -215,6 +215,12 @@ export default function GuestOrder(
     return () => window.clearTimeout(t);
   }, [nudge]);
 
+  // Where a pickup link was shared (?src=wa on WhatsApp links): kept for this tab, sent with the order.
+  useEffect(() => {
+    const src = new URLSearchParams(location.search).get("src");
+    if (src) sessionStorage.setItem("bw_src", src.slice(0, 20));
+  }, []);
+
   // From the restaurant page's "Order again" (?again=1): fill the cart once and open it.
   useEffect(() => {
     if (againDone.current || !lastOrder || !items.length || !location.search.includes("again=1")) return;
@@ -515,7 +521,11 @@ function CartReview({
   };
   const due = menu.tax.sst_enabled ? null : roundUp(cart.totalPrice + service);
   const charges = [service > 0 && "service charge", menu.tax.sst_enabled && "SST"].filter(Boolean);
-  const payNow = pickup || payWith !== "counter";
+  // Small table orders pay at the counter: below the branch's minimum an online payment's
+  // gateway fee costs more than it's worth. Pickup always pays online (the server forces it).
+  const payMin = Number(menu.tax.online_pay_min ?? 0);
+  const belowPayMin = !pickup && payMin > 0 && cart.totalPrice < payMin;
+  const payNow = pickup || (payWith !== "counter" && !belowPayMin);
   // Same rule as guest_place_order: online payments under the branch's minimum (food only) pay a small fee.
   const smallMin = Number(menu.tax.small_order_min ?? 0);
   const smallFee = payNow && smallMin && cart.totalPrice < smallMin ? Number(menu.tax.small_order_fee ?? 0) : 0;
@@ -563,7 +573,7 @@ function CartReview({
   const grand = shown.total === null ? null : Math.round((shown.total + deliveryFee + smallFee) * 100) / 100;
   const methods = (
     [
-      onlinePay && (["fpx", "Pay now", "Online banking"] as const),
+      onlinePay && !belowPayMin && (["fpx", "Pay now", "Online banking"] as const),
       !pickup && (["counter", "Pay at counter", "If you can't pay online"] as const),
     ] as const
   ).filter((m) => !!m) as (readonly ["counter" | "fpx", string, string])[];
@@ -613,6 +623,7 @@ function CartReview({
         ...(guest && phoneOk(payPhone) && { customer_phone: payPhone.replace(/\D/g, ""), customer_email: email.trim() || undefined }),
         note: note.trim() || undefined,
         pay_now: payNow || undefined,
+        ...(!token && { src: sessionStorage.getItem("bw_src") || undefined }),
         pickup_at: (!isDelivery && pickupAt) || undefined,
         ...(dq && {
           delivery: {
@@ -1053,7 +1064,7 @@ function CartReview({
                 : "Paid before it's made. The kitchen starts once you've paid."
             : payNow
               ? "Pay now and you can leave when you're done eating."
-              : "Pay at the counter when you're done. Have a promo or voucher code? Give it to staff when you pay."}
+              : `${belowPayMin ? `Orders under ${sym}${payMin.toFixed(2)} are paid at the counter. ` : ""}Pay at the counter when you're done. Have a promo or voucher code? Give it to staff when you pay.`}
         </p>
 
         {methods.length > 1 && (

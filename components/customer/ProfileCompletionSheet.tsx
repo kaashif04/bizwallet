@@ -24,14 +24,15 @@ type FieldKey = "phone" | "dateOfBirth" | "marketingConsent" | "companyConsent";
 const DB_COLUMN = { phone: "phone", dateOfBirth: "date_of_birth", marketingConsent: "marketing_consent" } as const;
 
 // Asked from a restaurant's page: its offers (company consent) instead of BizEazy news.
-export type SheetPlace = { companyId: string; name: string; consent: boolean; birthdayGift: string | null };
+// answered: they've said yes or no to its offers before (company_members.consent_at), so it isn't asked again.
+export type SheetPlace = { companyId: string; name: string; answered: boolean; birthdayGift: string | null; bonus: number };
 
 export function missingSteps(data: ProfileCompletionData, place?: SheetPlace): FieldKey[] {
   const steps: FieldKey[] = [];
   if (!data.phone) steps.push("phone");
   if (!data.dateOfBirth) steps.push("dateOfBirth"); // set once: the sheet never re-asks it
   if (place) {
-    if (!place.consent) steps.push("companyConsent");
+    if (!place.answered) steps.push("companyConsent");
   } else if (data.marketingConsent === null) steps.push("marketingConsent");
   return steps;
 }
@@ -115,7 +116,12 @@ export default function ProfileCompletionSheet({
     }
     const { error: saveErr } =
       field === "companyConsent"
-        ? await supabase.rpc("set_company_consent", { p_company: place!.companyId, p_consent: value === true })
+        ? // The exact question shown is kept with the answer (PDPA consent record).
+          await supabase.rpc("set_company_consent", {
+            p_company: place!.companyId,
+            p_consent: value === true,
+            p_wording: `${copy(field, place).question} ${copy(field, place).hint}`,
+          })
         : await supabase
             .from("members")
             .update({ [DB_COLUMN[field]]: value })
