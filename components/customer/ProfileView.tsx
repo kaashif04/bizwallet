@@ -4,7 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { AnimatePresence, motion } from "framer-motion";
 import { createClient } from "@/lib/supabase/client";
-import ProfileCompletionSheet from "./ProfileCompletionSheet";
+import ProfileCompletionSheet, { missingSteps } from "./ProfileCompletionSheet";
 import AppearancePicker from "./AppearancePicker";
 import { SectionTitle } from "./ui";
 
@@ -35,16 +35,9 @@ export default function ProfileView({ data }: { data: ProfileData }) {
 
   const initial = name.trim().charAt(0).toUpperCase() || "U";
 
-  const completionFlags = [
-    !!data.phone,
-    !!data.dateOfBirth,
-    !!data.gender,
-    data.dietaryPreferences.length > 0,
-    !!data.address,
-    data.marketingConsent !== null,
-  ];
-  const completedCount = completionFlags.filter(Boolean).length;
-  const totalFields = completionFlags.length;
+  const details = { phone: data.phone, dateOfBirth: data.dateOfBirth, marketingConsent: data.marketingConsent };
+  const totalFields = 3; // phone, birthday, BizEazy news answered
+  const completedCount = totalFields - missingSteps(details).length;
   const completionPercent = Math.round((completedCount / totalFields) * 100);
 
   async function save() {
@@ -188,11 +181,7 @@ export default function ProfileView({ data }: { data: ProfileData }) {
           <Link href="/customer/orders" className="block transition hover:bg-ink-50 active:bg-ink-50">
             <Row icon={<ReceiptIcon />} label="Orders" value="My orders" chevron />
           </Link>
-          {completionPercent === 100 && (
-            <button type="button" onClick={() => setShowCompletionSheet(true)} className="block w-full text-left transition hover:bg-ink-50">
-              <Row icon={<CalendarIcon />} label="Details" value="Birthday, diet and address" chevron />
-            </button>
-          )}
+          {data.dateOfBirth && <Row icon={<CalendarIcon />} label="Birthday" value={new Date(data.dateOfBirth).toLocaleDateString("en-MY", { day: "numeric", month: "long", timeZone: "UTC" })} />}
         </div>
       </section>
 
@@ -226,14 +215,7 @@ export default function ProfileView({ data }: { data: ProfileData }) {
       <AnimatePresence>
         {showCompletionSheet && (
           <ProfileCompletionSheet
-            data={{
-              phone: data.phone,
-              dateOfBirth: data.dateOfBirth,
-              gender: data.gender,
-              dietaryPreferences: data.dietaryPreferences,
-              address: data.address,
-              marketingConsent: data.marketingConsent,
-            }}
+            data={details}
             onClose={() => setShowCompletionSheet(false)}
             onSaved={() => setShowCompletionSheet(false)}
           />

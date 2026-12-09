@@ -11,6 +11,7 @@ import BranchLogo from "@/components/order/BranchLogo";
 import BannerCarousel from "@/components/order/BannerCarousel";
 import RememberPlace from "@/components/order/RememberPlace";
 import PointsCard from "@/components/store/PointsCard";
+import DetailsNudge from "@/components/store/DetailsNudge";
 import InviteCard from "@/components/store/InviteCard";
 import DishRails, { type Dish } from "@/components/store/DishRails";
 import DealsRow from "@/components/order/DealsRow";
@@ -53,7 +54,7 @@ export default async function StorePage({
 
   const user = auth.user;
   const [{ data: member }, { data: rewardRows }, { data: program }] = await Promise.all([
-    user ? supabase.from("members").select("full_name").maybeSingle() : Promise.resolve({ data: null }),
+    user ? supabase.from("members").select("full_name,phone,date_of_birth,marketing_consent").maybeSingle() : Promise.resolve({ data: null }),
     supabase
       .from("loyalty_rewards")
       .select("id,company_id,name,description,points_cost,kind,value,outlet_id")
@@ -63,13 +64,17 @@ export default async function StorePage({
       .or(`outlet_id.is.null,outlet_id.eq.${store.id}`)
       .order("sort_order")
       .order("points_cost"),
-    supabase.from("loyalty_programs").select("is_enabled,points_per_rm").eq("company_id", store.company_id).maybeSingle(),
+    supabase.from("loyalty_programs").select("is_enabled,points_per_rm,birthday_reward_id").eq("company_id", store.company_id).maybeSingle(),
   ]);
   const branchNames = await outletNames(supabase);
   const rewards = ((rewardRows ?? []) as (Reward & { outlet_id: string | null })[]).map((r) => ({
     ...r,
     outlet_name: r.outlet_id ? branchNames.get(r.outlet_id) ?? null : null,
   }));
+  // The birthday treat (BizPos sends it in the birthday month to members who get offers).
+  const { data: birthdayGift } = member && program?.birthday_reward_id
+    ? await supabase.from("loyalty_rewards").select("name").eq("id", program.birthday_reward_id).maybeSingle()
+    : { data: null };
   const { data: invite } = member
     ? await supabase.rpc("wallet_referral_code", { p_company: store.company_id })
     : { data: null };
@@ -259,6 +264,13 @@ export default async function StorePage({
                 rewards={rewards.slice(0, 3)}
               />
             ))}
+
+          {carded && (
+            <DetailsNudge
+              data={{ phone: member!.phone ?? "", dateOfBirth: member!.date_of_birth, marketingConsent: member!.marketing_consent }}
+              place={{ companyId: store.company_id, name: store.name, consent: place!.marketing_consent, birthdayGift: birthdayGift?.name ?? null }}
+            />
+          )}
 
           {ref && <InviteCard {...ref} outletId={store.id} storeName={store.name} />}
 

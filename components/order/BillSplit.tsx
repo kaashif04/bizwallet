@@ -287,26 +287,27 @@ export default function BillSplit({ token, canPay }: { token: string; canPay: bo
             </Link>
           ) : (
             <>
-              {bill.my_due > 0 && (
-                <button
-                  type="button"
-                  onClick={() => pay({ mode: "mine" })}
-                  disabled={paying || signedIn === null}
-                  className="h-14 w-full rounded-full bg-brand-600 text-base font-bold text-on shadow-lg transition hover:brightness-95 active:scale-[0.97] disabled:opacity-50"
-                >
-                  {paying ? "Opening payment…" : `Pay my order · ${money(bill.my_due)}`}
-                </button>
-              )}
+              {/* One payment for the whole table leads: one gateway fee instead of one per diner. */}
               {bill.can_pay_all && (
                 <button
                   type="button"
                   onClick={() => pay({ mode: "all" })}
                   disabled={paying || signedIn === null}
-                  className={`h-14 w-full rounded-full text-base font-bold shadow-lg transition active:scale-[0.97] disabled:opacity-50 ${
-                    bill.my_due > 0 ? "bg-white text-ink-800 ring-1 ring-inset ring-ink-200" : "bg-brand-600 text-on hover:brightness-95"
-                  }`}
+                  className="h-14 w-full rounded-full bg-brand-600 text-base font-bold text-on shadow-lg transition hover:brightness-95 active:scale-[0.97] disabled:opacity-50"
                 >
                   {paying ? "Opening payment…" : `Pay for everyone · ${money(bill.remaining)}`}
+                </button>
+              )}
+              {bill.my_due > 0 && (
+                <button
+                  type="button"
+                  onClick={() => pay({ mode: "mine" })}
+                  disabled={paying || signedIn === null}
+                  className={`h-14 w-full rounded-full text-base font-bold shadow-lg transition active:scale-[0.97] disabled:opacity-50 ${
+                    bill.can_pay_all ? "bg-white text-ink-800 ring-1 ring-inset ring-ink-200" : "bg-brand-600 text-on hover:brightness-95"
+                  }`}
+                >
+                  {paying ? "Opening payment…" : `Pay my order · ${money(bill.my_due)}`}
                 </button>
               )}
             </>

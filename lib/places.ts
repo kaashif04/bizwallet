@@ -7,8 +7,12 @@ export type Place = {
   marketing_consent: boolean;
   points_balance: number | null;
   points_earned: number | null;
-  tier: { name: string | null; color: string | null; discount: number | null };
+  tier: { name: string | null; color: string | null; discount: number | null; points_required?: number | null };
   next_tier: { name: string; points_required: number } | null;
+  // Yearly tiers (sent by wallet_my_places once BizPos turns them on): the tier is kept
+  // until tier_until; tier_points are the points earned in the current tier year.
+  tier_until?: string | null;
+  tier_points?: number | null;
   last_visit: string | null;
   branches: { id: string; name: string; cover_url: string | null; open_now: boolean | null; pickup: boolean }[];
 };

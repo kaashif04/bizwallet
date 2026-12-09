@@ -95,6 +95,8 @@ export default function PointsCard({
         </span>
       </button>
 
+      {tierLine(place) && <p className="mt-2 px-1 text-sm text-ink-600">{tierLine(place)}</p>}
+
       {googleWallet && !ios && (
         <a
           href={googleWallet}
@@ -131,4 +133,21 @@ export default function PointsCard({
       </AnimatePresence>
     </section>
   );
+}
+
+// "Gold until 31 Mar 2027 · earn 220 more pts to keep it", or "Earn 320 more pts to reach Silver".
+function tierLine(place: Place): string | null {
+  const earned = place.tier_points ?? place.points_earned ?? 0;
+  const parts: string[] = [];
+  if (place.tier_until && place.tier.name) {
+    const until = new Date(place.tier_until).toLocaleDateString("en-MY", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Kuala_Lumpur" });
+    parts.push(`${place.tier.name} until ${until}`);
+    const keep = (place.tier.points_required ?? 0) - earned;
+    if (keep > 0) parts.push(`earn ${keep.toLocaleString()} more pts to keep it`);
+  }
+  if (place.next_tier) {
+    const off = place.next_tier.points_required - earned;
+    if (off > 0) parts.push(`${parts.length ? "e" : "E"}arn ${off.toLocaleString()} more pts to reach ${place.next_tier.name}`);
+  }
+  return parts.length ? parts.join(" · ") : null;
 }
