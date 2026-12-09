@@ -6,11 +6,11 @@ export type DealItem = {
   price: number;
   regular_price: number;
   dine_in_only?: boolean; // not sold for pickup (e.g. steamboat sets)
-  members_only?: boolean; // the deal price is for signed-in members only
 };
 export type Deal = {
   id: string;
   title: string | null;
+  members_only?: boolean; // the deal price is for signed-in members only
   kind: "percent" | "amount";
   value: number;
   ends_at: string | null;
