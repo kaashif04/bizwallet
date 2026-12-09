@@ -8,6 +8,7 @@ import { currencySymbol } from "@/lib/format";
 import { pickupLabel } from "@/components/order/PickupTime";
 import HomeButton from "@/components/order/HomeButton";
 import StatusOrb, { type OrbStage } from "@/components/order/StatusOrb";
+import AnimatedNumber from "@/components/customer/AnimatedNumber";
 import { loadStore } from "@/lib/hours";
 import { loadClaimToken, loadContact, loadMenuPath, loadOrderPoints, phoneOk, saveContact, type GuestContact, type GuestOrderStatus } from "@/lib/guest-order";
 
@@ -73,6 +74,29 @@ export default function GuestOrderStatusPage({ params }: { params: { id: string 
     setPoints(loadOrderPoints(params.id));
     supabase.auth.getUser().then(({ data }) => data.user && setSignedIn(true));
   }, [params.id, supabase]);
+  // Points this order earned (BizPos adds them when the bill is paid; RLS: own rows).
+  const [earned, setEarned] = useState(0);
+  const linkedPaid = !!(order?.member_linked && order.paid);
+  useEffect(() => {
+    if (!linkedPaid) return;
+    let tries = 0;
+    const read = () =>
+      supabase
+        .from("loyalty_transactions")
+        .select("points")
+        .eq("transaction_id", params.id)
+        .eq("type", "earn")
+        .then(({ data }) => {
+          const n = (data ?? []).reduce((a, r) => a + r.points, 0);
+          if (n > 0) setEarned(n);
+          else if (++tries < 6) window.setTimeout(read, 5000); // the award can land a moment after payment
+        });
+    read();
+  }, [linkedPaid, supabase, params.id]);
+  // Where "See rewards" goes: the restaurant's page (pickup) or the table's home.
+  const rewardsHref = pickupOutlet
+    ? `/s/${pickupOutlet}?rewards=1`
+    : menuPath?.replace(/\/menu$/, "") ?? "/customer/dashboard";
   // A paid order the outlet cancelled: the owner pays it back in Billplz and marks it.
   const [paidBackAt, setPaidBackAt] = useState<string | null | undefined>(undefined);
   useEffect(() => {
@@ -544,7 +568,8 @@ export default function GuestOrderStatusPage({ params }: { params: { id: string 
         ))}
       </ul>
       )}
-      {Number(order.amount_due ?? 0) > Number(order.subtotal) ? (
+      {/* The table order above already has the total; this order's own breakdown would repeat it. */}
+      {order.table_bill ? null : Number(order.amount_due ?? 0) > Number(order.subtotal) ? (
         <div className="mt-3 space-y-1 px-4 text-sm">
           <div className="flex justify-between text-ink-500">
             <span>Subtotal</span>
@@ -610,13 +635,34 @@ export default function GuestOrderStatusPage({ params }: { params: { id: string 
           </Link>
         </motion.div>
       )}
-      {order.member_linked && (
+      {order.member_linked && earned > 0 && (
+        <motion.div
+          initial={{ opacity: 0, y: 12, scale: 0.97 }}
+          animate={{ opacity: 1, y: 0, scale: 1 }}
+          transition={{ type: "spring", damping: 20, stiffness: 260 }}
+          className="mt-8 flex items-center justify-between gap-4 rounded-2xl bg-white p-5"
+        >
+          <div>
+            <p className="text-3xl font-semibold leading-none tracking-[-0.02em] text-brand-700 tabular-nums">
+              +<AnimatedNumber value={earned} /> <span className="text-base font-bold">points</span>
+            </p>
+            <p className="mt-1.5 text-sm text-ink-600">Added to your card for this order.</p>
+          </div>
+          <Link
+            href={rewardsHref}
+            className="shrink-0 rounded-full bg-brand-600 px-4 py-2.5 text-sm font-bold text-on shadow-sm transition hover:brightness-95 active:scale-[0.98]"
+          >
+            See rewards
+          </Link>
+        </motion.div>
+      )}
+      {order.member_linked && earned === 0 && (
         <div className="mt-8 flex items-center justify-between gap-4 rounded-2xl bg-white p-5">
           <p className="text-sm text-slate-600">
-            Linked to your account. Points are added once the bill is paid.
+            {order.paid ? "Linked to your account. Your points are on their way." : "Linked to your account. Points are added once the bill is paid."}
           </p>
           <Link
-            href="/customer/dashboard?rewards=1"
+            href={rewardsHref}
             className="shrink-0 rounded-full bg-brand-600 px-4 py-2.5 text-sm font-bold text-on shadow-sm transition hover:brightness-95 active:scale-[0.98]"
           >
             My account

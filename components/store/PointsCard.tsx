@@ -84,7 +84,7 @@ export default function PointsCard({
         </span>
 
         <span className="relative mt-5 flex items-center gap-2">
-          <span className="rounded-full bg-on px-4 py-2 text-sm font-bold text-[#CA2851]">
+          <span className={`rounded-full bg-on px-4 py-2 text-sm font-bold text-[#CA2851] ${ready ? "shine [--shine:rgb(202_40_81_/0.18)]" : ""}`}>
             {ready ? "Redeem" : "See rewards"}
           </span>
           {unused > 0 && (

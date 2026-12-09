@@ -26,6 +26,7 @@ export type Reward = {
   kind: string;
   value: number | null;
   outlet_name?: string | null; // set when the reward is limited to one branch
+  menu_item_id?: string | null; // free_item: the dish it gives; none = the free item is chosen at the counter
 };
 
 export type Voucher = {
@@ -39,6 +40,7 @@ export type Voucher = {
   value: number | null;
   used_at: string | null;
   outlet_name?: string | null; // set when its reward is limited to one branch
+  counter_only?: boolean; // a free item not linked to a dish: staff give it at the counter
 };
 
 // Customers know the restaurants, not the company behind them: "A1 Bistro & Kiya's

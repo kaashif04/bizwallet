@@ -477,10 +477,18 @@ function CartReview({
     if (!signedIn || !companyId) return;
     supabase
       .from("vouchers")
-      .select("code, title, value, kind")
+      .select("code, title, value, kind, loyalty_rewards(menu_item_id)")
       .eq("company_id", companyId)
       .eq("status", "active")
-      .then(({ data }) => setVouchers(data ?? []));
+      // A free item not linked to a dish can only be given at the counter (BizPos refuses it here).
+      .then(({ data }) =>
+        setVouchers(
+          (data ?? []).filter((v) => {
+            const r = v.loyalty_rewards as unknown as { menu_item_id: string | null } | { menu_item_id: string | null }[] | null;
+            return v.kind !== "free_item" || !!(Array.isArray(r) ? r[0] : r)?.menu_item_id;
+          })
+        )
+      );
   }, [supabase, signedIn, companyId]);
   // Paying online is the default (pickup always); the counter is the fallback.
   const [payWith, setPayWith] = useState<"counter" | "fpx">(onlinePay || !token ? "fpx" : "counter");

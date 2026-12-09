@@ -35,7 +35,7 @@ export default function RewardsCatalog({
   const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [confirmId, setConfirmId] = useState<string | null>(null); // reward waiting for a second tap
-  const [success, setSuccess] = useState<{ code: string; reward: string } | null>(null);
+  const [success, setSuccess] = useState<{ code: string; reward: string; counter: boolean } | null>(null);
 
   async function redeem(r: Reward) {
     setError(null);
@@ -61,7 +61,7 @@ export default function RewardsCatalog({
     const nb = Number(data?.points_balance ?? localPoints - r.points_cost);
     setLocalPoints(nb);
     onRedeemed(nb);
-    setSuccess({ code: data?.code ?? "—", reward: data?.reward ?? r.name });
+    setSuccess({ code: data?.code ?? "—", reward: data?.reward ?? r.name, counter: r.kind === "free_item" && !r.menu_item_id });
     router.refresh();
   }
 
@@ -110,7 +110,7 @@ export default function RewardsCatalog({
                 {success.reward} unlocked
               </h3>
               <p className="mt-1 text-sm text-slate-500">
-                Use it in the app or at the counter:
+                {success.counter ? "Show this code to staff at the counter:" : "Use it in the app or at the counter:"}
               </p>
               <div className="mt-4 rounded-2xl border-2 border-dashed border-brand-300 bg-brand-50 px-6 py-4 font-mono text-2xl font-bold tracking-widest text-brand-700">
                 {success.code}
@@ -180,24 +180,36 @@ export default function RewardsCatalog({
                           <p className="mt-0.5 text-sm font-bold text-brand-700">
                             {r.points_cost.toLocaleString()} pts
                           </p>
+                          {/* Locked: how close it is, as a bar (not a greyed-out button). */}
+                          {!affordable && (
+                            <div className="mt-1.5 flex items-center gap-2">
+                              <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-ink-100" aria-hidden="true">
+                                <span
+                                  className="block h-full rounded-full bg-brand-500"
+                                  style={{ width: `${Math.max(4, Math.min(100, (localPoints / r.points_cost) * 100))}%` }}
+                                />
+                              </span>
+                              <span className="shrink-0 text-xs font-semibold tabular-nums text-ink-500">
+                                {(r.points_cost - localPoints).toLocaleString()} to go
+                              </span>
+                            </div>
+                          )}
                         </div>
                         {confirmId === r.id && (
                           <button type="button" onClick={() => setConfirmId(null)} className="shrink-0 px-1 text-sm font-semibold text-slate-500">
                             Cancel
                           </button>
                         )}
-                        <button
-                          type="button"
-                          onClick={() => (confirmId === r.id ? redeem(r) : setConfirmId(r.id))}
-                          disabled={!affordable || busyId === r.id}
-                          className={`shrink-0 rounded-xl px-4 py-2 text-sm font-semibold tabular-nums transition ${
-                            affordable
-                              ? "bg-brand-600 text-on hover:brightness-95 disabled:opacity-60"
-                              : "bg-ink-100 text-ink-600"
-                          }`}
-                        >
-                          {busyId === r.id ? "…" : !affordable ? `${(r.points_cost - localPoints).toLocaleString()} to go` : confirmId === r.id ? `Spend ${r.points_cost.toLocaleString()} pts` : "Redeem"}
-                        </button>
+                        {affordable && (
+                          <button
+                            type="button"
+                            onClick={() => (confirmId === r.id ? redeem(r) : setConfirmId(r.id))}
+                            disabled={busyId === r.id}
+                            className="shine shrink-0 rounded-xl bg-brand-600 px-4 py-2 text-sm font-semibold tabular-nums text-on transition hover:brightness-95 disabled:opacity-60"
+                          >
+                            {busyId === r.id ? "…" : confirmId === r.id ? `Spend ${r.points_cost.toLocaleString()} pts` : "Redeem"}
+                          </button>
+                        )}
                       </div>
                     );
                   })
@@ -260,7 +272,7 @@ function VoucherCard({ v }: { v: Voucher }) {
         {copied ? "Copied" : v.code}
       </button>
       <p className="mt-2 text-center text-xs text-ink-500">
-        {active ? "Use in the app or at the counter" : "Already used"}
+        {!active ? "Already used" : v.counter_only ? "Show this code at the counter" : "Use in the app or at the counter"}
       </p>
     </li>
   );

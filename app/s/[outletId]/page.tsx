@@ -57,7 +57,7 @@ export default async function StorePage({
     user ? supabase.from("members").select("full_name,phone,date_of_birth,marketing_consent").maybeSingle() : Promise.resolve({ data: null }),
     supabase
       .from("loyalty_rewards")
-      .select("id,company_id,name,description,points_cost,kind,value,outlet_id")
+      .select("id,company_id,name,description,points_cost,kind,value,outlet_id,menu_item_id")
       .eq("is_active", true)
       .eq("company_id", store.company_id)
       // This branch's rewards plus the all-branch ones.
@@ -118,12 +118,17 @@ export default async function StorePage({
   const vRows = (voucherRows ?? []) as (Voucher & { reward_id: string | null })[];
   const rewardIds = vRows.map((v) => v.reward_id).filter((id): id is string => !!id);
   const { data: vRewards } = rewardIds.length
-    ? await supabase.from("loyalty_rewards").select("id,outlet_id").in("id", rewardIds)
+    ? await supabase.from("loyalty_rewards").select("id,outlet_id,menu_item_id").in("id", rewardIds)
     : { data: [] };
   const rewardOutlet = new Map((vRewards ?? []).map((r) => [r.id, r.outlet_id]));
+  const rewardDish = new Map((vRewards ?? []).map((r) => [r.id, r.menu_item_id]));
   const vouchers = vRows.map((v) => {
     const o = v.reward_id ? rewardOutlet.get(v.reward_id) : null;
-    return { ...v, outlet_name: o ? branchNames.get(o) ?? null : null };
+    return {
+      ...v,
+      outlet_name: o ? branchNames.get(o) ?? null : null,
+      counter_only: v.kind === "free_item" && !(v.reward_id && rewardDish.get(v.reward_id)),
+    };
   });
   const again = lastOrder as { created_at: string; items: { name: string; quantity: number }[] } | null;
   const place = ((placeData ?? []) as Place[]).find((p) => p.company_id === store.company_id) ?? null;
