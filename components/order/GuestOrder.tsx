@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, motion, useDragControls } from "framer-motion";
 import { createClient } from "@/lib/supabase/client";
 import { useKept } from "@/lib/kept";
 import { currencySymbol } from "@/lib/format";
@@ -23,6 +23,7 @@ import AddToCartSheet from "./AddToCartSheet";
 import PickupTime from "./PickupTime";
 import DeliveryAddress, { emptyDelivery, fetchQuote, type DeliveryInfo, type DeliveryState } from "./DeliveryAddress";
 import { useSheet } from "./useSheet";
+import SheetGrip, { sheetDrag } from "./SheetGrip";
 import ActiveOrders from "@/components/customer/ActiveOrders";
 import BannerCarousel from "./BannerCarousel";
 import ViewCartBar from "./ViewCartBar";
@@ -182,6 +183,12 @@ export default function GuestOrder(
     () => (menu ? toMenu(menu) : { items: [], groupsByItem: {} }),
     [menu]
   );
+  // A kept cart meets today's menu: sold-out dishes leave it, prices follow the menu.
+  const { sync, lines: cartLines } = cart;
+  const restored = cartLines.length > 0;
+  useEffect(() => {
+    if (items.length && restored) sync(items, groupsByItem);
+  }, [items, groupsByItem, restored, sync]);
 
   // Steamboat trays but no soup base: an item free with some categories (the soup
   // base) is what they need. A set that picks from the same options counts as having it.
@@ -442,6 +449,7 @@ function CartReview({
   const [supabase] = useState(() => createClient());
   const sym = currencySymbol(CURRENCY);
   useSheet(onClose);
+  const drag = useDragControls();
   const [name, setName] = useState("");
   // Guests paying online: phone (Billplz needs it), email optional.
   const [phone, setPhone] = useState("");
@@ -699,12 +707,14 @@ function CartReview({
         role="dialog"
         aria-modal="true"
         aria-labelledby="cart-title"
-        className="fixed inset-x-0 bottom-0 z-50 mx-auto max-h-[90dvh] max-w-md overflow-y-auto overscroll-contain rounded-t-sheet bg-white px-5 pt-5 shadow-sheet"
+        className="fixed inset-x-0 bottom-0 z-50 mx-auto max-h-[90dvh] max-w-md overflow-y-auto overscroll-contain rounded-t-sheet bg-white px-5 shadow-sheet"
+        {...sheetDrag(drag, onClose)}
         initial={{ y: "100%" }}
         animate={{ y: 0 }}
         exit={{ y: "100%" }}
         transition={{ type: "spring", damping: 32, stiffness: 340 }}
       >
+        <SheetGrip drag={drag} />
         <div className="flex items-center justify-between">
           <h2 id="cart-title" className="text-2xl text-slate-900">
             Your order

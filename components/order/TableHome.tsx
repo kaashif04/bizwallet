@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useKept } from "@/lib/kept";
 import Link from "next/link";
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, motion, useDragControls } from "framer-motion";
 import { createClient } from "@/lib/supabase/client";
 import { currencySymbol } from "@/lib/format";
 import {
@@ -23,6 +23,7 @@ import AccountChip from "./AccountChip";
 import { rememberPlace } from "@/lib/place";
 import BranchLogo from "./BranchLogo";
 import { useSheet } from "./useSheet";
+import SheetGrip, { sheetDrag } from "./SheetGrip";
 
 type Me = { name: string | null; points: number; joined: boolean; vouchers: number } | "guest" | null;
 
@@ -610,6 +611,7 @@ function WifiSheet({
   onClose: () => void;
 }) {
   useSheet(onClose);
+  const drag = useDragControls();
   const [supabase] = useState(() => createClient());
   const [copied, setCopied] = useState(false);
   const [asked, setAsked] = useState<"idle" | "busy" | "sent" | string>("idle");
@@ -635,12 +637,14 @@ function WifiSheet({
         role="dialog"
         aria-modal="true"
         aria-label="Wi-Fi"
-        className="fixed inset-x-0 bottom-0 z-50 mx-auto max-w-md rounded-t-sheet bg-white px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-5 shadow-sheet"
+        className="fixed inset-x-0 bottom-0 z-50 mx-auto max-w-md rounded-t-sheet bg-white px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-sheet"
+        {...sheetDrag(drag, onClose)}
         initial={{ y: "100%" }}
         animate={{ y: 0 }}
         exit={{ y: "100%" }}
         transition={{ type: "spring", damping: 32, stiffness: 340 }}
       >
+        <SheetGrip drag={drag} />
         <div className="flex items-center gap-3">
           <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-brand-50 text-brand-700">
             <Glyph d={TILE.wifi} className="h-6 w-6" />

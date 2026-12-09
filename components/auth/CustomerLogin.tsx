@@ -188,7 +188,7 @@ export default function CustomerLogin() {
               setMode((m) => (m === "signup" ? "signin" : "signup"));
               reset();
             }}
-            className="font-semibold text-brand-600 hover:text-brand-700"
+            className="-mx-1 -my-3 inline-block px-1 py-3 font-semibold text-brand-600 hover:text-brand-700"
           >
             {mode === "signup" ? "Sign in" : "Create an account"}
           </button>

@@ -205,7 +205,7 @@ function Switch({ on, label, onClick }: { on: boolean; label: string; onClick: (
       aria-checked={on}
       aria-label={label}
       onClick={onClick}
-      className={`relative h-7 w-12 shrink-0 rounded-full p-0 transition-colors ${on ? "bg-brand-600" : "bg-ink-200"}`}
+      className={`relative h-7 w-12 shrink-0 rounded-full p-0 transition-colors after:absolute after:-inset-2 after:content-[''] ${on ? "bg-brand-600" : "bg-ink-200"}`}
     >
       <span className={`absolute left-0 top-1 h-5 w-5 rounded-full bg-on shadow-sm transition-transform ${on ? "translate-x-6" : "translate-x-1"}`} />
     </button>

@@ -35,7 +35,7 @@ export function SectionTitle({ children, href, action = "See all" }: { children:
     <div className="mb-3 flex items-baseline justify-between px-1">
       <h2 className="text-lg font-bold tracking-[-0.01em] text-ink-900">{children}</h2>
       {href && (
-        <Link href={href} className="text-sm font-bold text-brand-700 hover:underline">
+        <Link href={href} className="-my-3 -mr-2 px-2 py-3 text-sm font-bold text-brand-700 hover:underline">
           {action}
         </Link>
       )}

@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Inter } from "next/font/google";
 import MotionProvider from "@/components/MotionProvider";
+import Offline from "@/components/Offline";
 import "./globals.css";
 
 const body = Inter({ subsets: ["latin"], variable: "--font-body" });
@@ -40,7 +41,10 @@ export default function RootLayout({
         />
       </head>
       <body className="font-sans">
-        <MotionProvider>{children}</MotionProvider>
+        <MotionProvider>
+          {children}
+          <Offline />
+        </MotionProvider>
       </body>
     </html>
   );

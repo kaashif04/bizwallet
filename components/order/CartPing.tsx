@@ -18,12 +18,12 @@ export default function CartPing({ token }: { token: string }) {
   useEffect(() => {
     let id: string | null = null;
     try {
-      id = sessionStorage.getItem(idKey);
+      id = localStorage.getItem(idKey);
     } catch {}
     if (!id) {
       id = crypto.randomUUID();
       try {
-        sessionStorage.setItem(idKey, id);
+        localStorage.setItem(idKey, id);
       } catch {}
     }
     cartId.current = id;
@@ -36,7 +36,7 @@ export default function CartPing({ token }: { token: string }) {
         had.current = false;
         cartId.current = crypto.randomUUID();
         try {
-          sessionStorage.setItem(idKey, cartId.current);
+          localStorage.setItem(idKey, cartId.current);
         } catch {}
         return;
       }

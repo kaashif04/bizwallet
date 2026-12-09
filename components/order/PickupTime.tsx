@@ -2,8 +2,9 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, motion, useDragControls } from "framer-motion";
 import { useSheet } from "./useSheet";
+import SheetGrip, { sheetDrag } from "./SheetGrip";
 import { createClient } from "@/lib/supabase/client";
 import { pickupSlots } from "@/lib/guest-order";
 
@@ -107,6 +108,7 @@ function TimeSheet({
   onClose: () => void;
 }) {
   useSheet(onClose);
+  const drag = useDragControls();
   const days = useMemo(() => Array.from(new Set(slots.map(dayKey))), [slots]);
   const [day, setDay] = useState(value ? dayKey(value) : days[0]);
   const times = slots.filter((s) => dayKey(s) === day);
@@ -123,12 +125,14 @@ function TimeSheet({
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className="fixed inset-x-0 bottom-0 z-[60] mx-auto flex max-h-[85dvh] max-w-md flex-col rounded-t-sheet bg-white px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-5 shadow-sheet"
+        className="fixed inset-x-0 bottom-0 z-[60] mx-auto flex max-h-[85dvh] max-w-md flex-col rounded-t-sheet bg-white px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-sheet"
+        {...sheetDrag(drag, onClose)}
         initial={{ y: "100%" }}
         animate={{ y: 0 }}
         exit={{ y: "100%" }}
         transition={{ type: "spring", damping: 32, stiffness: 340 }}
       >
+        <SheetGrip drag={drag} />
         <div className="flex items-center gap-3">
           <h2 className="flex-1 text-xl font-semibold text-ink-900">{title}</h2>
           <button type="button" onClick={onClose} aria-label="Close" className="flex h-11 w-11 items-center justify-center rounded-full bg-ink-100 text-ink-700 active:scale-90">

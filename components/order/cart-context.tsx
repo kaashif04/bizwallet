@@ -10,6 +10,7 @@ import {
   useRef,
 } from "react";
 import type { CartLine, MenuItem, VariantSelection } from "@/lib/order-types";
+import type { VariantGroup } from "@/lib/menu-variants";
 import { lineTotals } from "@/lib/free-items";
 
 type State = { lines: CartLine[] };
@@ -21,7 +22,8 @@ type Action =
   | { type: "dec"; lineId: string }
   | { type: "remove"; lineId: string }
   | { type: "clear" }
-  | { type: "load"; lines: CartLine[] };
+  | { type: "load"; lines: CartLine[] }
+  | { type: "sync"; items: Map<string, MenuItem>; groups: Record<string, VariantGroup[]> };
 
 function signature(itemId: string, selections: VariantSelection[], note = ""): string {
   return (
@@ -99,6 +101,25 @@ function reducer(state: State, action: Action): State {
       return { lines: [] };
     case "load":
       return { lines: action.lines };
+    case "sync": {
+      // The menu changed (or a kept cart came back hours later): sold-out or removed dishes
+      // and options drop out, prices follow the menu. Same state when nothing changed.
+      let changed = false;
+      const lines = state.lines.flatMap((l) => {
+        const item = action.items.get(l.item.id);
+        const opts = new Map((action.groups[l.item.id] ?? []).flatMap((g) => g.options.map((o) => [o.id, o.priceDelta] as const)));
+        if (!item || !item.isAvailable || l.selections.some((s) => !opts.has(s.modifierId))) {
+          changed = true;
+          return [];
+        }
+        const selections = l.selections.map((s) => ({ ...s, priceDelta: opts.get(s.modifierId)! }));
+        const unitPrice = unitPriceOf(item, selections);
+        if (unitPrice === l.unitPrice && item.price === l.item.price && item.regularPrice === l.item.regularPrice) return [l];
+        changed = true;
+        return [{ ...l, item, selections, unitPrice }];
+      });
+      return changed ? { lines } : state;
+    }
   }
 }
 
@@ -114,20 +135,22 @@ type CartValue = {
   dec: (lineId: string) => void;
   remove: (lineId: string) => void;
   clear: () => void;
+  sync: (items: MenuItem[], groups: Record<string, VariantGroup[]>) => void;
 };
 
 const CartContext = createContext<CartValue | null>(null);
 
-// storageKey: keep the cart in this tab's sessionStorage, so a reload, or the phone
-// dropping the tab while the guest is in another app, doesn't empty it. (Not for the kiosk.)
+// storageKey: keep the cart on the phone, so a reload, a closed tab or a fresh QR scan
+// doesn't empty it; a table cart for 3 hours, a pickup cart for a day. (Not for the kiosk.)
+const KEEP_MS = (key: string) => (key.startsWith("bw_cart:t:") ? 3 : 24) * 3600_000;
 export function CartProvider({ children, storageKey }: { children: React.ReactNode; storageKey?: string }) {
   const [state, dispatch] = useReducer(reducer, { lines: [] });
   const restored = useRef(false);
   useEffect(() => {
     if (!storageKey) return;
     try {
-      const lines = JSON.parse(sessionStorage.getItem(storageKey) ?? "[]");
-      if (Array.isArray(lines) && lines.length) dispatch({ type: "load", lines });
+      const kept = JSON.parse(localStorage.getItem(storageKey) ?? "null");
+      if (kept?.at > Date.now() - KEEP_MS(storageKey) && Array.isArray(kept.lines) && kept.lines.length) dispatch({ type: "load", lines: kept.lines });
     } catch {
       // Blocked or corrupt storage: start empty.
     }
@@ -136,8 +159,8 @@ export function CartProvider({ children, storageKey }: { children: React.ReactNo
   useEffect(() => {
     if (!storageKey || !restored.current) return;
     try {
-      if (state.lines.length) sessionStorage.setItem(storageKey, JSON.stringify(state.lines));
-      else sessionStorage.removeItem(storageKey);
+      if (state.lines.length) localStorage.setItem(storageKey, JSON.stringify({ at: Date.now(), lines: state.lines }));
+      else localStorage.removeItem(storageKey);
     } catch {
       // Storage full or blocked: the cart still works, it just won't survive a reload.
     }
@@ -156,6 +179,14 @@ export function CartProvider({ children, storageKey }: { children: React.ReactNo
     []
   );
   const clear = useCallback(() => dispatch({ type: "clear" }), []);
+  const sync = useCallback((items: MenuItem[], groups: Record<string, VariantGroup[]>) => {
+    const byId = new Map<string, MenuItem>();
+    for (const i of items) {
+      byId.set(i.id, i);
+      for (const c of i.combos ?? []) byId.set(c.id, c);
+    }
+    dispatch({ type: "sync", items: byId, groups });
+  }, []);
 
   const totalItems = state.lines.reduce((n, l) => n + l.quantity, 0);
   const value = useMemo<CartValue>(() => {
@@ -172,8 +203,9 @@ export function CartProvider({ children, storageKey }: { children: React.ReactNo
       dec,
       remove,
       clear,
+      sync,
     };
-  }, [state.lines, totalItems, add, setNote, inc, dec, remove, clear]);
+  }, [state.lines, totalItems, add, setNote, inc, dec, remove, clear, sync]);
 
   return <CartContext.Provider value={value}>{children}</CartContext.Provider>;
 }

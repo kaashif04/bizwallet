@@ -1,5 +1,6 @@
 "use client";
 
+import InstallCard from "@/components/InstallCard";
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { AnimatePresence, motion } from "framer-motion";
@@ -203,7 +204,14 @@ export default function GuestOrderStatusPage({ params }: { params: { id: string 
 
   const step = order ? stepOf(order) : -1;
   useEffect(() => {
-    if (step === 2) navigator.vibrate?.([30, 60, 30]);
+    if (step !== 2) return;
+    navigator.vibrate?.([30, 60, 30]);
+    // Seen from another tab or the app switcher too.
+    const was = document.title;
+    document.title = "✅ Ready · " + was;
+    return () => {
+      document.title = was;
+    };
   }, [step]);
 
   // Signed in (e.g. just came back from sign-up) but the order isn't linked
@@ -723,6 +731,7 @@ export default function GuestOrderStatusPage({ params }: { params: { id: string 
           <p className="mt-1 text-xs text-ink-500">You can cancel until the restaurant confirms it.</p>
         </div>
       )}
+      {step >= 0 && <InstallCard />}
       {error && (
         <p role="alert" className="mt-4 text-sm text-red-700">{error}</p>
       )}
