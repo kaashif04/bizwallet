@@ -300,7 +300,8 @@ export default function AddToCartSheet({
                 <div className="min-w-0 flex-1">
                   {title}
                   {item.description && <p className="mt-1 text-sm text-slate-600">{item.description}</p>}
-                  <Price price={item.price} regular={item.regularPrice} currency={currency} className="mt-1.5 text-base font-bold text-slate-900" />
+                  <Price price={item.price} regular={item.regularPrice} members={item.membersPrice} currency={currency} className="mt-1.5 text-base font-bold text-slate-900" />
+                  {item.membersPrice != null && <MembersSignIn />}
                 </div>
               </div>
 
@@ -347,7 +348,8 @@ export default function AddToCartSheet({
                     <div className="min-w-0 flex-1">
                       {title}
                       {item.description && <p className="mt-1 text-sm text-slate-600">{item.description}</p>}
-                      <Price price={item.price} regular={item.regularPrice} currency={currency} className="mt-1.5 text-base font-bold text-slate-900" />
+                      <Price price={item.price} regular={item.regularPrice} members={item.membersPrice} currency={currency} className="mt-1.5 text-base font-bold text-slate-900" />
+                  {item.membersPrice != null && <MembersSignIn />}
                     </div>
                   </div>
                   {versionPicker}
@@ -633,6 +635,19 @@ function OptionRow({
         <span className="block text-[15px] font-semibold leading-snug text-slate-800">{label}</span>
         {price && <span className="block text-xs font-bold text-slate-600">{price}</span>}
       </span>
+    </button>
+  );
+}
+
+// Signed out on a members-only deal: sign in (or join free) and come back to this menu.
+function MembersSignIn() {
+  return (
+    <button
+      type="button"
+      onClick={() => window.location.assign(`/login?redirect=${encodeURIComponent(location.pathname + location.search)}`)}
+      className="mt-1 block text-left text-sm font-bold text-accent-700 underline underline-offset-2"
+    >
+      Sign in or join free for the members price
     </button>
   );
 }

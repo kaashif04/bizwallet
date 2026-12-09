@@ -15,6 +15,7 @@ export default function PointsCard({
   userId,
   googleWallet,
   open: openAtStart = false,
+  expireOn,
 }: {
   place: Place;
   rewards: Reward[];
@@ -22,6 +23,7 @@ export default function PointsCard({
   userId: string;
   googleWallet?: string; // "Add to Google Wallet" link, when it's set up
   open?: boolean; // ?rewards=1: a notification or "See my rewards" was tapped
+  expireOn?: string | null; // date (YYYY-MM-DD) the points expire without a visit, once BizPos has warned
 }) {
   const router = useRouter();
   const pathname = usePathname();
@@ -96,6 +98,12 @@ export default function PointsCard({
       </button>
 
       {tierLine(place) && <p className="mt-2 px-1 text-sm text-ink-600">{tierLine(place)}</p>}
+      {expireOn && points > 0 && (
+        <p className="mt-2 px-1 text-sm font-semibold text-amber-700">
+          {points.toLocaleString()} pts expire on{" "}
+          {new Date(`${expireOn}T00:00:00+08:00`).toLocaleDateString("en-MY", { timeZone: "Asia/Kuala_Lumpur", day: "numeric", month: "short" })}. Visit before then to keep them.
+        </p>
+      )}
 
       {googleWallet && !ios && (
         <a

@@ -11,6 +11,7 @@ export type MenuItem = {
   menuGroup?: string | null; // top-level menu tab, from BizEazy POS menu_group
   price: number; // already the deal price while a menu deal runs
   regularPrice?: number | null; // the normal price during a deal (struck out)
+  membersPrice?: number | null; // members-only deal price, shown to people not signed in
   // BizEazy POS "free with spend" rule, see lib/free-items.ts.
   freeFromSpend?: number | null;
   freeSpendCategoryIds?: string[];

@@ -54,6 +54,9 @@ export default function DealsRow({
                     <span className="mt-1 text-xs font-bold uppercase tracking-[0.2em] text-brand-700/80">off</span>
                   </span>
                 )}
+                {d.items.some((i) => i.members_only) && (
+                  <span className="absolute right-2 top-2 rounded-full bg-accent-600 px-2.5 py-1 text-2xs font-bold text-on shadow-sm">Members</span>
+                )}
                 {dineIn && scanHref !== undefined && ( // on a menu or at a table it goes without saying
                   <span className="absolute bottom-2 left-2 rounded-full bg-white/95 px-2 py-0.5 text-2xs font-bold text-ink-800 shadow-sm">Dine in</span>
                 )}

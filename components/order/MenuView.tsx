@@ -245,7 +245,7 @@ function MenuItemCard({
   // On a deal: "-26%" on the photo (cards), "Save RM5" beside the price (rows and cards without a photo).
   const pct = item.regularPrice && item.regularPrice > item.price ? Math.round((1 - item.price / item.regularPrice) * 100) : 0;
   const ribbon = !row && !!item.imageUrl && pct > 0;
-  const price = <Price price={item.price} regular={item.regularPrice} currency={currency} tag={!ribbon} className="text-[15px] font-bold text-slate-900" />;
+  const price = <Price price={item.price} regular={item.regularPrice} members={item.membersPrice} currency={currency} tag={!ribbon} className="text-[15px] font-bold text-slate-900" />;
   const hint = item.freeHint && (
     <span className="mt-1 inline-block rounded-full bg-mint-100 px-2 py-0.5 text-2xs font-semibold text-mint-700">{item.freeHint}</span>
   );

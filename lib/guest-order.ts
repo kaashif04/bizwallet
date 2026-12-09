@@ -25,6 +25,8 @@ export type GuestMenu = {
     is_available?: boolean; // false = sold out today: shown greyed, can't be added
     price: number; // the deal price while a menu deal runs
     regular_price?: number | null; // set while a deal runs: the normal price, struck out
+    members_only?: boolean; // a members-only deal on this dish
+    members_price?: number | null; // its price for signed-in members (they're already charged it)
     image_url: string | null;
     category_id: string | null;
     free_from_spend: number | null;
@@ -170,6 +172,8 @@ export function toMenu(menu: GuestMenu): {
     menuGroup: (i.category_id && catName.get(i.category_id)?.group) || null,
     price: Number(i.price),
     regularPrice: i.regular_price == null ? null : Number(i.regular_price),
+    // Signed out: "Members RM X" (signed-in members already get it as price).
+    membersPrice: i.members_only && i.members_price != null && Number(i.members_price) < Number(i.price) ? Number(i.members_price) : null,
     imageUrl: i.image_url,
     freeFromSpend: i.free_from_spend == null ? null : Number(i.free_from_spend),
     freeSpendCategoryIds: i.free_spend_category_ids ?? [],

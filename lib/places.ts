@@ -41,6 +41,7 @@ export type Voucher = {
   used_at: string | null;
   outlet_name?: string | null; // set when its reward is limited to one branch
   counter_only?: boolean; // a free item not linked to a dish: staff give it at the counter
+  expires_at?: string | null; // BizPos ends it then (null = never)
 };
 
 // Customers know the restaurants, not the company behind them: "A1 Bistro & Kiya's

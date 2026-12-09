@@ -12,6 +12,7 @@ import BannerCarousel from "@/components/order/BannerCarousel";
 import RememberPlace from "@/components/order/RememberPlace";
 import PointsCard from "@/components/store/PointsCard";
 import DetailsNudge from "@/components/store/DetailsNudge";
+import ChallengeCard, { type Challenge } from "@/components/store/ChallengeCard";
 import InviteCard from "@/components/store/InviteCard";
 import DishRails, { type Dish } from "@/components/store/DishRails";
 import DealsRow from "@/components/order/DealsRow";
@@ -72,15 +73,20 @@ export default async function StorePage({
     outlet_name: r.outlet_id ? branchNames.get(r.outlet_id) ?? null : null,
   }));
   // The birthday treat (BizPos sends it in the birthday month to members who get offers).
-  const [{ data: birthdayGift }, { data: joined }] = member
+  const [{ data: birthdayGift }, { data: joined }, { data: challengeData }, { data: account }] = member
     ? await Promise.all([
         program?.birthday_reward_id
           ? supabase.from("loyalty_rewards").select("name").eq("id", program.birthday_reward_id).maybeSingle()
           : Promise.resolve({ data: null }),
         // Answered this restaurant's offers question? Got the details bonus? (RLS: own rows.)
         supabase.from("company_members").select("consent_at,details_bonus_at").eq("company_id", store.company_id).eq("member_id", user!.id).maybeSingle(),
+        supabase.rpc("wallet_my_challenges", { p_company: store.company_id }),
+        // Set by BizPos when it has warned that points will expire on that date.
+        supabase.from("loyalty_accounts").select("points_warned_for").eq("company_id", store.company_id).eq("user_id", user!.id).maybeSingle(),
       ])
-    : [{ data: null }, { data: null }];
+    : [{ data: null }, { data: null }, { data: null }, { data: null }];
+  const challenges = (Array.isArray(challengeData) ? challengeData : []) as Challenge[];
+  const pointsExpire = account?.points_warned_for && account.points_warned_for >= klNow().toISOString().slice(0, 10) ? account.points_warned_for : null;
   const { data: invite } = member
     ? await supabase.rpc("wallet_referral_code", { p_company: store.company_id })
     : { data: null };
@@ -90,7 +96,7 @@ export default async function StorePage({
         supabase.rpc("wallet_my_places"),
         supabase
           .from("vouchers")
-          .select("id,company_id,code,title,created_at,status,kind,value,used_at,reward_id")
+          .select("id,company_id,code,title,created_at,status,kind,value,used_at,reward_id,expires_at")
           .eq("user_id", user!.id)
           .eq("company_id", store.company_id)
           .or(`status.eq.active,used_at.gte."${new Date(Date.now() - 30 * 86_400_000).toISOString()}"`)
@@ -266,6 +272,7 @@ export default async function StorePage({
                 userId={user!.id}
                 googleWallet={googleWalletEnabled() ? `/api/wallet/google?outlet=${store.id}` : undefined}
                 open={!!searchParams.rewards}
+                expireOn={pointsExpire}
               />
             ) : (
               <JoinCard
@@ -275,6 +282,8 @@ export default async function StorePage({
                 rewards={rewards.slice(0, 3)}
               />
             ))}
+
+          {carded && challenges.map((c) => <ChallengeCard key={c.id} c={c} />)}
 
           {carded && (
             <DetailsNudge

@@ -472,12 +472,12 @@ function CartReview({
   // null until we know; a guest (false) gives their details before ordering.
   const [signedIn, setSignedIn] = useState<boolean | null>(null);
   // The member's own vouchers here (RM off or a free item): one tap fills the promo box.
-  const [vouchers, setVouchers] = useState<{ code: string; title: string; value: number | null }[]>([]);
+  const [vouchers, setVouchers] = useState<{ code: string; title: string; value: number | null; expires_at: string | null }[]>([]);
   useEffect(() => {
     if (!signedIn || !companyId) return;
     supabase
       .from("vouchers")
-      .select("code, title, value, kind, loyalty_rewards(menu_item_id)")
+      .select("code, title, value, kind, expires_at, loyalty_rewards(menu_item_id)")
       .eq("company_id", companyId)
       .eq("status", "active")
       // A free item not linked to a dish can only be given at the counter (BizPos refuses it here).
@@ -917,7 +917,11 @@ function CartReview({
                           <span className="block truncate text-sm font-bold text-emerald-700">
                             {v.value ? `${sym}${Number(v.value).toFixed(2).replace(/\.00$/, "")} off` : v.title}
                           </span>
-                          <span className="block truncate text-xs text-emerald-700">Your voucher{v.value ? ` · ${v.title}` : ""}</span>
+                          <span className="block truncate text-xs text-emerald-700">
+                            Your voucher{v.value ? ` · ${v.title}` : ""}
+                            {v.expires_at &&
+                              ` · use by ${new Date(new Date(v.expires_at).getTime() - 1).toLocaleDateString("en-MY", { timeZone: "Asia/Kuala_Lumpur", day: "numeric", month: "short" })}`}
+                          </span>
                         </span>
                         <span className="shrink-0 rounded-full bg-emerald-100 px-3.5 py-1.5 text-sm font-bold text-emerald-700">Use</span>
                       </button>

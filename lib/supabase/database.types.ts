@@ -1809,6 +1809,7 @@ export type Database = {
           created_at: string
           current_tier_id: string
           id: string
+          points_warned_for: string | null
           points_balance: number
           points_earned: number
           points_redeemed: number
@@ -1821,6 +1822,7 @@ export type Database = {
           created_at?: string
           current_tier_id: string
           id?: string
+          points_warned_for?: string | null
           points_balance?: number
           points_earned?: number
           points_redeemed?: number
@@ -1833,6 +1835,7 @@ export type Database = {
           created_at?: string
           current_tier_id?: string
           id?: string
+          points_warned_for?: string | null
           points_balance?: number
           points_earned?: number
           points_redeemed?: number
@@ -5875,6 +5878,8 @@ export type Database = {
         Row: {
           code: string
           company_id: string
+          expires_at: string | null
+          expiry_warned_at: string | null
           created_at: string
           id: string
           kind: string | null
@@ -5890,6 +5895,8 @@ export type Database = {
         Insert: {
           code: string
           company_id: string
+          expires_at?: string | null
+          expiry_warned_at?: string | null
           created_at?: string
           id?: string
           kind?: string | null
@@ -5905,6 +5912,8 @@ export type Database = {
         Update: {
           code?: string
           company_id?: string
+          expires_at?: string | null
+          expiry_warned_at?: string | null
           created_at?: string
           id?: string
           kind?: string | null
@@ -8036,6 +8045,10 @@ export type Database = {
       set_branch_login_password: {
         Args: { p_password: string; p_user: string }
         Returns: undefined
+      }
+      wallet_my_challenges: {
+        Args: { p_company: string }
+        Returns: Json
       }
       set_company_consent: {
         Args: { p_company: string; p_consent: boolean; p_wording?: string }

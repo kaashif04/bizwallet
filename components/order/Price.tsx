@@ -7,12 +7,14 @@ export default function Price({
   currency = "MYR",
   className = "",
   tag = true,
+  members,
 }: {
   price: number;
   regular?: number | null;
   currency?: string;
   className?: string;
   tag?: boolean;
+  members?: number | null; // members-only deal, shown to people not signed in
 }) {
   const sym = currencySymbol(currency);
   const deal = regular != null && regular > price;
@@ -37,6 +39,12 @@ export default function Price({
             </span>
           )}
         </>
+      )}
+      {members != null && (
+        <span className="self-center whitespace-nowrap rounded-full bg-accent-50 px-2 py-0.5 text-2xs font-bold text-accent-700">
+          Members {sym}
+          {members.toFixed(2)}
+        </span>
       )}
     </span>
   );

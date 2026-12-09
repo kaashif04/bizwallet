@@ -239,6 +239,7 @@ function VoucherCard({ v }: { v: Voucher }) {
             <p className="text-xs font-semibold text-brand-700">{worth}</p>
           )}
           {v.outlet_name && <p className="text-xs font-semibold text-ink-500">Only at {v.outlet_name}</p>}
+          {active && v.expires_at && <Ends at={v.expires_at} />}
         </div>
         <span
           className={`shrink-0 rounded-full px-2.5 py-1 text-2xs font-bold ${
@@ -275,5 +276,18 @@ function VoucherCard({ v }: { v: Voucher }) {
         {!active ? "Already used" : v.counter_only ? "Show this code at the counter" : "Use in the app or at the counter"}
       </p>
     </li>
+  );
+}
+
+// "Use by 11 Jan", amber in its last week so it gets used. BizPos ends it at the midnight
+// that starts expires_at's day, so the last day to use it is the day before.
+export function Ends({ at }: { at: string }) {
+  const end = new Date(at).getTime();
+  const days = (end - Date.now()) / 86_400_000;
+  const date = new Date(end - 1).toLocaleDateString("en-MY", { timeZone: "Asia/Kuala_Lumpur", day: "numeric", month: "short" });
+  return (
+    <p className={`text-xs font-semibold ${days <= 7 ? "text-amber-700" : "text-ink-500"}`}>
+      {days <= 1 ? "Last day today" : `Use by ${date}`}
+    </p>
   );
 }
