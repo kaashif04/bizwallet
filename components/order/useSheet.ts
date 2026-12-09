@@ -56,3 +56,9 @@ export function useSheet(onClose: () => void) {
     };
   }, []);
 }
+
+// For a sheet drawn inline (no component of its own to call the hook from): render it inside.
+export function SheetManners({ onClose }: { onClose: () => void }) {
+  useSheet(onClose);
+  return null;
+}

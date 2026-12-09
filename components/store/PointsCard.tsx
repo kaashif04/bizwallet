@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { usePathname, useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
 import RewardsCatalog from "@/components/customer/RewardsCatalog";
 import { storeNames, type Place, type Reward, type Voucher } from "@/lib/places";
@@ -25,12 +24,18 @@ export default function PointsCard({
   open?: boolean; // ?rewards=1: a notification or "See my rewards" was tapped
   expireOn?: string | null; // date (YYYY-MM-DD) the points expire without a visit, once BizPos has warned
 }) {
-  const router = useRouter();
-  const pathname = usePathname();
   const [points, setPoints] = useState(place.points_balance ?? 0);
-  const [open, setOpen] = useState(openAtStart);
+  const [open, setOpen] = useState(false);
   const [ios, setIos] = useState(false); // no Google Wallet on iPhone
-  useEffect(() => setIos(/iPhone|iPad|iPod/.test(navigator.userAgent)), []);
+  useEffect(() => {
+    setIos(/iPhone|iPad|iPod/.test(navigator.userAgent));
+    // ?rewards=1: drop it from the address first (so a refresh or Back doesn't reopen it), then open.
+    if (!openAtStart) return;
+    const q = new URLSearchParams(window.location.search);
+    q.delete("rewards");
+    history.replaceState(history.state, "", q.size ? `${location.pathname}?${q}` : location.pathname);
+    setOpen(true);
+  }, [openAtStart]);
 
   const ready = [...rewards].reverse().find((r) => r.points_cost <= points);
   const next = rewards.find((r) => r.points_cost > points);
@@ -121,15 +126,7 @@ export default function PointsCard({
       <AnimatePresence>
         {open && (
           <RewardsCatalog
-            onClose={() => {
-              setOpen(false);
-              // Drop ?rewards=1 so a refresh doesn't reopen it (keep the rest, e.g. ?table=).
-              if (openAtStart) {
-                const q = new URLSearchParams(window.location.search);
-                q.delete("rewards");
-                router.replace(q.size ? `${pathname}?${q}` : pathname, { scroll: false });
-              }
-            }}
+            onClose={() => setOpen(false)}
             points={points}
             userId={userId}
             rewards={rewards}

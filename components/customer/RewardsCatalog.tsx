@@ -1,10 +1,12 @@
 "use client";
 
 import { useState } from "react";
-import { motion } from "framer-motion";
+import { motion, useDragControls } from "framer-motion";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import type { Reward, Voucher } from "@/lib/places";
+import { useSheet } from "@/components/order/useSheet";
+import SheetGrip, { sheetDrag } from "@/components/order/SheetGrip";
 
 // redeem_reward's p_reward_id is a strict Postgres uuid — reject anything
 // else client-side instead of letting a raw "invalid input syntax" error
@@ -29,6 +31,8 @@ export default function RewardsCatalog({
   onRedeemed: (newPoints: number) => void;
   where?: string | null; // sister stores sharing these points: fine print here, not on the card
 }) {
+  const drag = useDragControls();
+  useSheet(onClose);
   const router = useRouter();
   const [supabase] = useState(() => createClient());
   const [localPoints, setLocalPoints] = useState(points);
@@ -75,19 +79,21 @@ export default function RewardsCatalog({
         onClick={onClose}
       />
       <motion.div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="rewards-title"
         className="fixed inset-x-0 bottom-0 z-50 mx-auto max-w-md rounded-t-sheet bg-white shadow-sheet"
         initial={{ y: "100%" }}
         animate={{ y: 0 }}
         exit={{ y: "100%" }}
-        transition={{ type: "spring", damping: 32, stiffness: 340 }}
+        transition={{ type: "spring", damping: 34, stiffness: 380 }}
+        {...sheetDrag(drag, onClose)}
       >
-        <div className="flex justify-center pt-3">
-          <span className="h-1.5 w-10 rounded-full bg-slate-200" />
-        </div>
+        <SheetGrip drag={drag} onClose={onClose} />
 
-        <div className="max-h-[80vh] overflow-y-auto px-5 pb-6 pt-3">
-          <div className="flex items-center justify-between">
-            <h2 className="min-w-0 text-lg font-bold leading-tight text-ink-900">Rewards</h2>
+        <div className="max-h-[80dvh] overflow-y-auto overscroll-contain px-5 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-1">
+          <div className="flex items-center gap-3 pr-11">
+            <h2 id="rewards-title" className="min-w-0 flex-1 text-lg font-bold leading-tight text-ink-900">Rewards</h2>
             <span className="rounded-full bg-brand-100 px-3 py-1 text-sm font-bold text-brand-700">
               {localPoints.toLocaleString()} pts
             </span>

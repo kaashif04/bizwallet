@@ -39,7 +39,8 @@ export default async function StorePage({
 }) {
   if (!/^[0-9a-f-]{36}$/i.test(params.outletId)) notFound();
   const supabase = createClient();
-  const [{ data }, logos, { data: bannerData }, { data: dishData }, { data: auth }, { data: bookingCfg }, { data: deliveryInfo }, { data: dealData }] = await Promise.all([
+  // Two rounds to the database, not seven: everything that only needs the store and the user goes in round two.
+  const [{ data }, logos, { data: bannerData }, { data: dishData }, { data: auth }, { data: bookingCfg }, { data: deliveryInfo }, { data: dealData }, branchNames] = await Promise.all([
     supabase.rpc("guest_store", { p_outlet: params.outletId }),
     outletLogos(supabase),
     supabase.rpc("wallet_banners", { p_outlet: params.outletId }),
@@ -48,97 +49,11 @@ export default async function StorePage({
     supabase.rpc("booking_config", { p_outlet: params.outletId }),
     supabase.rpc("guest_delivery_info", { p_outlet: params.outletId }), // null = no delivery here
     supabase.rpc("wallet_deals", { p_outlet: params.outletId }),
+    outletNames(supabase),
   ]);
   const store = data as Store | null;
   if (!store) notFound();
   const dishes = (dishData ?? { popular: [], mine: [] }) as { popular: Dish[]; mine: Dish[] };
-
-  const user = auth.user;
-  const [{ data: member }, { data: rewardRows }, { data: program }] = await Promise.all([
-    user ? supabase.from("members").select("full_name,phone,date_of_birth,marketing_consent").maybeSingle() : Promise.resolve({ data: null }),
-    supabase
-      .from("loyalty_rewards")
-      .select("id,company_id,name,description,points_cost,kind,value,outlet_id,menu_item_id")
-      .eq("is_active", true)
-      .eq("company_id", store.company_id)
-      // This branch's rewards plus the all-branch ones.
-      .or(`outlet_id.is.null,outlet_id.eq.${store.id}`)
-      .order("sort_order")
-      .order("points_cost"),
-    supabase.from("loyalty_programs").select("is_enabled,points_per_rm,birthday_reward_id,details_bonus_points").eq("company_id", store.company_id).maybeSingle(),
-  ]);
-  const branchNames = await outletNames(supabase);
-  const rewards = ((rewardRows ?? []) as (Reward & { outlet_id: string | null })[]).map((r) => ({
-    ...r,
-    outlet_name: r.outlet_id ? branchNames.get(r.outlet_id) ?? null : null,
-  }));
-  // The birthday treat (BizPos sends it in the birthday month to members who get offers).
-  const [{ data: birthdayGift }, { data: joined }, { data: challengeData }, { data: account }] = member
-    ? await Promise.all([
-        program?.birthday_reward_id
-          ? supabase.from("loyalty_rewards").select("name").eq("id", program.birthday_reward_id).maybeSingle()
-          : Promise.resolve({ data: null }),
-        // Answered this restaurant's offers question? Got the details bonus? (RLS: own rows.)
-        supabase.from("company_members").select("consent_at,details_bonus_at").eq("company_id", store.company_id).eq("member_id", user!.id).maybeSingle(),
-        supabase.rpc("wallet_my_challenges", { p_company: store.company_id }),
-        // Set by BizPos when it has warned that points will expire on that date.
-        supabase.from("loyalty_accounts").select("points_warned_for").eq("company_id", store.company_id).eq("user_id", user!.id).maybeSingle(),
-      ])
-    : [{ data: null }, { data: null }, { data: null }, { data: null }];
-  const challenges = (Array.isArray(challengeData) ? challengeData : []) as Challenge[];
-  const pointsExpire = account?.points_warned_for && account.points_warned_for >= klNow().toISOString().slice(0, 10) ? account.points_warned_for : null;
-  const { data: invite } = member
-    ? await supabase.rpc("wallet_referral_code", { p_company: store.company_id })
-    : { data: null };
-  const ref = invite as { code: string; points: number; invited: number; rewarded: number } | null;
-  const [{ data: placeData }, { data: voucherRows }, { data: orders }, { data: lastOrder }] = member
-    ? await Promise.all([
-        supabase.rpc("wallet_my_places"),
-        supabase
-          .from("vouchers")
-          .select("id,company_id,code,title,created_at,status,kind,value,used_at,reward_id,expires_at")
-          .eq("user_id", user!.id)
-          .eq("company_id", store.company_id)
-          .or(`status.eq.active,used_at.gte."${new Date(Date.now() - 30 * 86_400_000).toISOString()}"`)
-          .order("created_at", { ascending: false }),
-        supabase
-          .from("transactions")
-          .select("id,status,total,table_label,created_at")
-          .eq("member_id", user!.id)
-          .eq("outlet_id", store.id)
-          .neq("status", "voided")
-          .order("created_at", { ascending: false })
-          .limit(3),
-        // Their last order from the app here, for "Order again" (RLS: own orders only).
-        supabase
-          .from("guest_orders")
-          .select("created_at, items")
-          .eq("outlet_id", store.id)
-          .eq("status", "accepted")
-          .order("created_at", { ascending: false })
-          .limit(1)
-          .maybeSingle(),
-      ])
-    : [{ data: null }, { data: null }, { data: null }, { data: null }];
-  // A voucher is limited to the branch its reward is (the till enforces it).
-  const vRows = (voucherRows ?? []) as (Voucher & { reward_id: string | null })[];
-  const rewardIds = vRows.map((v) => v.reward_id).filter((id): id is string => !!id);
-  const { data: vRewards } = rewardIds.length
-    ? await supabase.from("loyalty_rewards").select("id,outlet_id,menu_item_id").in("id", rewardIds)
-    : { data: [] };
-  const rewardOutlet = new Map((vRewards ?? []).map((r) => [r.id, r.outlet_id]));
-  const rewardDish = new Map((vRewards ?? []).map((r) => [r.id, r.menu_item_id]));
-  const vouchers = vRows.map((v) => {
-    const o = v.reward_id ? rewardOutlet.get(v.reward_id) : null;
-    return {
-      ...v,
-      outlet_name: o ? branchNames.get(o) ?? null : null,
-      counter_only: v.kind === "free_item" && !(v.reward_id && rewardDish.get(v.reward_id)),
-    };
-  });
-  const again = lastOrder as { created_at: string; items: { name: string; quantity: number }[] } | null;
-  const place = ((placeData ?? []) as Place[]).find((p) => p.company_id === store.company_id) ?? null;
-  const loyaltyOn = program?.is_enabled !== false;
 
   const canPickup = store.pickup && billplzEnabled();
   const canDeliver = canPickup && !!deliveryInfo;
@@ -148,7 +63,106 @@ export default async function StorePage({
   // Closed (or past last orders): pickup only for a later time (if the branch takes orders ahead), no delivery.
   const ordering = orderingStatus(store, kl);
   const closed = !!ordering && !ordering.open;
-  const ahead = canPickup && closed && (await pickupSlots(supabase, store.id)).length > 0;
+
+  const user = auth.user;
+  const none = Promise.resolve({ data: null });
+  // A real promise (a query builder would run again for each .then): the birthday lookup waits on it too.
+  const programP = supabase.from("loyalty_programs").select("is_enabled,points_per_rm,birthday_reward_id,details_bonus_points").eq("company_id", store.company_id).maybeSingle().then((r) => r);
+  const [
+    { data: member },
+    { data: rewardRows },
+    { data: program },
+    { data: birthdayGift },
+    { data: joined },
+    { data: challengeData },
+    { data: account },
+    { data: invite },
+    { data: placeData },
+    { data: voucherRows },
+    { data: orders },
+    { data: lastOrder },
+    slots,
+  ] = await Promise.all([
+    user ? supabase.from("members").select("full_name,phone,date_of_birth,marketing_consent").maybeSingle() : none,
+    supabase
+      .from("loyalty_rewards")
+      .select("id,company_id,name,description,points_cost,kind,value,outlet_id,menu_item_id")
+      .eq("is_active", true)
+      .eq("company_id", store.company_id)
+      // This branch's rewards plus the all-branch ones.
+      .or(`outlet_id.is.null,outlet_id.eq.${store.id}`)
+      .order("sort_order")
+      .order("points_cost"),
+    programP,
+    // The birthday treat (BizPos sends it in the birthday month to members who get offers).
+    user
+      ? programP.then(async ({ data: pr }): Promise<{ data: { name: string } | null }> =>
+          pr?.birthday_reward_id ? await supabase.from("loyalty_rewards").select("name").eq("id", pr.birthday_reward_id).maybeSingle() : { data: null },
+        )
+      : none,
+    // Answered this restaurant's offers question? Got the details bonus? (RLS: own rows.)
+    user ? supabase.from("company_members").select("consent_at,details_bonus_at").eq("company_id", store.company_id).eq("member_id", user.id).maybeSingle() : none,
+    user ? supabase.rpc("wallet_my_challenges", { p_company: store.company_id }) : none,
+    // Set by BizPos when it has warned that points will expire on that date.
+    user ? supabase.from("loyalty_accounts").select("points_warned_for").eq("company_id", store.company_id).eq("user_id", user.id).maybeSingle() : none,
+    user ? supabase.rpc("wallet_referral_code", { p_company: store.company_id }) : none,
+    user ? supabase.rpc("wallet_my_places") : none,
+    user
+      ? supabase
+          .from("vouchers")
+          // The reward's branch (a voucher is limited to it; the till enforces it) and dish (none = counter only).
+          .select("id,company_id,code,title,created_at,status,kind,value,used_at,reward_id,expires_at,loyalty_rewards(outlet_id,menu_item_id)")
+          .eq("user_id", user.id)
+          .eq("company_id", store.company_id)
+          .or(`status.eq.active,used_at.gte."${new Date(Date.now() - 30 * 86_400_000).toISOString()}"`)
+          .order("created_at", { ascending: false })
+      : none,
+    user
+      ? supabase
+          .from("transactions")
+          .select("id,status,total,table_label,created_at")
+          .eq("member_id", user.id)
+          .eq("outlet_id", store.id)
+          .neq("status", "voided")
+          .order("created_at", { ascending: false })
+          .limit(3)
+      : none,
+    // Their last order from the app here, for "Order again" (RLS: own orders only).
+    user
+      ? supabase
+          .from("guest_orders")
+          .select("created_at, items")
+          .eq("outlet_id", store.id)
+          .eq("status", "accepted")
+          .order("created_at", { ascending: false })
+          .limit(1)
+          .maybeSingle()
+      : none,
+    canPickup && closed ? pickupSlots(supabase, store.id) : Promise.resolve([]),
+  ]);
+  const rewards = ((rewardRows ?? []) as (Reward & { outlet_id: string | null })[]).map((r) => ({
+    ...r,
+    outlet_name: r.outlet_id ? branchNames.get(r.outlet_id) ?? null : null,
+  }));
+  // A staff login has no member row: none of the member parts show.
+  const mine = <T,>(x: T) => (member ? x : null);
+  const challenges = (Array.isArray(mine(challengeData)) ? challengeData : []) as Challenge[];
+  const pointsExpire = member && account?.points_warned_for && account.points_warned_for >= kl.toISOString().slice(0, 10) ? account.points_warned_for : null;
+  const ref = mine(invite) as { code: string; points: number; invited: number; rewarded: number } | null;
+  type VRow = Voucher & { reward_id: string | null; loyalty_rewards: unknown };
+  const vouchers = ((mine(voucherRows) ?? []) as unknown as VRow[]).map(({ loyalty_rewards: lr, ...v }) => {
+    // PostgREST embeds a to-one as an object, but older typings say array: take either.
+    const r = (Array.isArray(lr) ? lr[0] : lr) as { outlet_id: string | null; menu_item_id: string | null } | null;
+    return {
+      ...v,
+      outlet_name: r?.outlet_id ? branchNames.get(r.outlet_id) ?? null : null,
+      counter_only: v.kind === "free_item" && !r?.menu_item_id,
+    };
+  });
+  const again = mine(lastOrder) as { created_at: string; items: { name: string; quantity: number }[] } | null;
+  const place = ((mine(placeData) ?? []) as Place[]).find((p) => p.company_id === store.company_id) ?? null;
+  const loyaltyOn = program?.is_enabled !== false;
+  const ahead = slots.length > 0;
   const here = `/s/${store.id}`;
   const signIn = `/login?redirect=${encodeURIComponent(here)}`;
   const tableToken = tableParam(searchParams.table); // came from a table: offer the way back, no pickup bar

@@ -30,6 +30,17 @@ textarea {
   touch-action: manipulation;
 }
 
+/* The tap highlight is off, so every link and button dims while pressed: a tap shows at once,
+   even before the next page arrives. :where() keeps it weaker than any control's own active: style. */
+:where(a[href], button:not(:disabled), [role="button"]) {
+  transition-property: opacity, transform, background-color, box-shadow;
+  transition-duration: 150ms;
+}
+:where(a[href], button:not(:disabled), [role="button"]):active {
+  opacity: 0.7;
+  transition-duration: 0ms;
+}
+
 h1,
 h2 {
   @apply font-bold;

@@ -1,10 +1,12 @@
 "use client";
 
 import { useState } from "react";
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, motion, useDragControls } from "framer-motion";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { loadContact, phoneOk } from "@/lib/guest-order";
+import { useSheet } from "@/components/order/useSheet";
+import SheetGrip, { sheetDrag } from "@/components/order/SheetGrip";
 
 const TODAY = new Date().toISOString().slice(0, 10);
 
@@ -69,6 +71,8 @@ export default function ProfileCompletionSheet({
   onClose: () => void;
   onSaved: () => void;
 }) {
+  const drag = useDragControls();
+  useSheet(onClose);
   const router = useRouter();
   const [supabase] = useState(() => createClient());
 
@@ -170,22 +174,23 @@ export default function ProfileCompletionSheet({
         onClick={onClose}
       />
       <motion.div
-        className="fixed inset-x-0 bottom-0 z-50 mx-auto max-h-[88vh] max-w-md overflow-y-auto rounded-t-sheet bg-white shadow-sheet"
+        role="dialog"
+        aria-modal="true"
+        className="fixed inset-x-0 bottom-0 z-50 mx-auto max-h-[88dvh] max-w-md overflow-y-auto overscroll-contain rounded-t-sheet bg-white pb-[env(safe-area-inset-bottom)] shadow-sheet"
         initial={{ y: "100%" }}
         animate={{ y: 0 }}
         exit={{ y: "100%" }}
-        transition={{ type: "spring", damping: 32, stiffness: 340 }}
+        transition={{ type: "spring", damping: 34, stiffness: 380 }}
+        {...sheetDrag(drag, onClose)}
       >
-        <div className="flex justify-center pt-3">
-          <span className="h-1.5 w-10 rounded-full bg-slate-200" />
-        </div>
+        <SheetGrip drag={drag} />
 
         <div className="relative px-5 pb-8 pt-3">
 
           {!finished ? (
             <>
               <div className="flex items-center justify-between">
-                <button type="button" onClick={onClose} className="text-sm font-medium text-slate-500">
+                <button type="button" onClick={onClose} className="-ml-2 h-10 rounded-full px-2 text-sm font-semibold text-slate-600 active:bg-slate-100">
                   Close
                 </button>
                 <span className="text-xs font-semibold text-slate-500">

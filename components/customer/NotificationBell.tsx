@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { AnimatePresence, motion } from "framer-motion";
 import { createClient } from "@/lib/supabase/client";
+import { SheetManners } from "@/components/order/useSheet";
 import { BellIcon } from "./icons";
 
 type Notif = {
@@ -97,6 +98,7 @@ export default function NotificationBell() {
       <AnimatePresence>
         {open && (
           <>
+            <SheetManners onClose={() => setOpen(false)} />
             <motion.div
               className="fixed inset-0 z-50 bg-black/50"
               initial={{ opacity: 0 }}
@@ -164,6 +166,7 @@ export default function NotificationBell() {
                         {href && (
                           <Link
                             href={href}
+                            replace // takes the panel's own Back step, so Back from rewards returns to the page
                             onClick={() => setOpen(false)}
                             className="absolute inset-0 rounded-2xl"
                             aria-label={`${n.title}. See rewards`}
