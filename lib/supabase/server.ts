@@ -1,5 +1,6 @@
 import { createServerClient, type CookieOptions } from "@supabase/ssr";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
+import { cookieDomain } from "@/lib/store-host";
 
 // Server-side Supabase client for Server Components, Route Handlers and Server
 // Actions. Reads/writes the auth cookies so the session stays in sync.
@@ -28,6 +29,7 @@ export function createClient() {
           }
         },
       },
+      cookieOptions: { domain: cookieDomain(headers().get("host")) },
     }
   );
 }

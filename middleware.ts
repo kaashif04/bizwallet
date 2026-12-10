@@ -2,6 +2,11 @@ import { NextResponse, type NextRequest } from "next/server";
 import { createServerClient, type CookieOptions } from "@supabase/ssr";
 import { PLACE_COOKIE, placeHome } from "@/lib/place";
 import { lastPlaceId } from "@/lib/places";
+import { cookieDomain, storeSlug } from "@/lib/store-host";
+
+// Store address -> outlet, kept a few minutes per server instance so the home page
+// doesn't pay a lookup every visit. ponytail: per-instance cache; a renamed address shows within 5 min.
+const slugs = new Map<string, { id: string | null; at: number }>();
 
 // Route protection + session refresh.
 //
@@ -36,6 +41,7 @@ export async function middleware(request: NextRequest) {
           );
         },
       },
+      cookieOptions: { domain: cookieDomain(request.headers.get("host")) },
     }
   );
 
@@ -46,6 +52,24 @@ export async function middleware(request: NextRequest) {
   } = await supabase.auth.getUser();
 
   const path = request.nextUrl.pathname;
+
+  // a1bistro.bizeazy.my: the restaurant's own page, signed in or not, at its own address.
+  const slug = path === "/" ? storeSlug(request.headers.get("host")) : null;
+  if (slug) {
+    let hit = slugs.get(slug);
+    if (!hit || Date.now() - hit.at > 300_000) {
+      const { data } = await supabase.rpc("guest_outlet_by_slug", { p_slug: slug });
+      hit = { id: typeof data === "string" ? data : null, at: Date.now() };
+      slugs.set(slug, hit);
+    }
+    if (hit.id) {
+      const res = NextResponse.rewrite(new URL(`/s/${hit.id}`, request.url), { request });
+      response.cookies.getAll().forEach((c) => res.cookies.set(c));
+      res.cookies.set(PLACE_COOKIE, hit.id, { path: "/", maxAge: 31536000, sameSite: "lax" });
+      return res;
+    }
+  }
+
   const home = placeHome(request.cookies.get(PLACE_COOKIE)?.value);
   // Ordering (table QR and pickup) works signed out: guests pay with a phone number.
   const isCustomerArea = path.startsWith("/customer");
