@@ -4,8 +4,8 @@ import { PLACE_COOKIE, placeHome } from "@/lib/place";
 import { lastPlaceId } from "@/lib/places";
 import { cookieDomain, storeSlug } from "@/lib/store-host";
 
-// Store address -> outlet, kept a few minutes per server instance so the home page
-// doesn't pay a lookup every visit. ponytail: per-instance cache; a renamed address shows within 5 min.
+// Store address -> outlet, kept a minute per server instance so the home page
+// doesn't pay a lookup every visit. ponytail: per-instance cache; a renamed address shows within a minute.
 const slugs = new Map<string, { id: string | null; at: number }>();
 
 // Route protection + session refresh.
@@ -54,20 +54,19 @@ export async function middleware(request: NextRequest) {
   const path = request.nextUrl.pathname;
 
   // a1bistro.bizeazy.my: the restaurant's own page, signed in or not, at its own address.
-  const slug = path === "/" ? storeSlug(request.headers.get("host")) : null;
-  if (slug) {
-    let hit = slugs.get(slug);
-    if (!hit || Date.now() - hit.at > 300_000) {
+  const slug = path === "/" ? storeSlug(request.headers.get("host")) : undefined;
+  if (slug !== undefined) {
+    let hit = slug ? slugs.get(slug) : undefined;
+    if (slug && (!hit || Date.now() - hit.at > 60_000)) {
       const { data } = await supabase.rpc("guest_outlet_by_slug", { p_slug: slug });
       hit = { id: typeof data === "string" ? data : null, at: Date.now() };
       slugs.set(slug, hit);
     }
-    if (hit.id) {
-      const res = NextResponse.rewrite(new URL(`/s/${hit.id}`, request.url), { request });
-      response.cookies.getAll().forEach((c) => res.cookies.set(c));
-      res.cookies.set(PLACE_COOKIE, hit.id, { path: "/", maxAge: 31536000, sameSite: "lax" });
-      return res;
-    }
+    // Unknown, closed or reserved name: the normal 404 page (the path doesn't exist).
+    const res = NextResponse.rewrite(new URL(hit?.id ? `/s/${hit.id}` : "/store-not-found", request.url), { request });
+    response.cookies.getAll().forEach((c) => res.cookies.set(c));
+    if (hit?.id) res.cookies.set(PLACE_COOKIE, hit.id, { path: "/", maxAge: 31536000, sameSite: "lax" });
+    return res;
   }
 
   const home = placeHome(request.cookies.get(PLACE_COOKIE)?.value);

@@ -5,9 +5,10 @@ const RESERVED = new Set(["www", "app", "api", "admin", "pos", "wallet", "hub", 
 
 const bare = (host: string | null | undefined) => host?.split(":")[0].toLowerCase() ?? "";
 
-export function storeSlug(host: string | null): string | null {
+// undefined: not a subdomain of ours. null: one, but not a usable store name (reserved or malformed) -> not found.
+export function storeSlug(host: string | null): string | null | undefined {
   const h = bare(host);
-  if (!DOMAIN || !h.endsWith("." + DOMAIN)) return null;
+  if (!DOMAIN || !h.endsWith("." + DOMAIN)) return undefined;
   const slug = h.slice(0, -DOMAIN.length - 1);
   return /^[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?$/.test(slug) && !RESERVED.has(slug) ? slug : null;
 }
