@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
 import type { MenuItem } from "@/lib/order-types";
 import ItemMark from "./ItemMark";
+import ChartRows from "./ChartRows";
 import { VegMark } from "./Veg";
 import Price from "./Price";
 import { useCart } from "./cart-context";
@@ -66,19 +67,26 @@ export function PopularRow({ items, currency, onPick, onOpen }: { items: MenuIte
     </button>
   );
   const photos = items.filter((i) => i.imageUrl).length * 2 >= items.length;
+  const byId = new Map(items.map((i) => [i.id, i]));
   return (
     <section>
       <h2 className="mb-3 px-1 text-xl text-ink-900">Popular here</h2>
-      <div className="-mx-5 flex items-stretch snap-x scroll-px-5 gap-3 overflow-x-auto px-5 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-        {items.map((item, i) =>
-          // Photos lead where there are photos; without most of them a big letter
-          // square says nothing, so the row becomes compact rank cards.
-          photos ? (
+      {!photos ? (
+        // Without most photos a big letter square says nothing: a ranked chart instead.
+        <ChartRows
+          bleed="-mx-5 px-5 scroll-px-5"
+          rows={items.map((item, i) => ({ id: item.id, name: item.name, veg: item.vegetarian, image: item.imageUrl, lead: String(i + 1), price: dealPrice(item, currency, "") }))}
+          onOpen={(id) => onOpen(byId.get(id)!)}
+          onAdd={(id) => onPick(byId.get(id)!)}
+        />
+      ) : (
+        <div className="-mx-5 flex snap-x scroll-px-5 gap-3 overflow-x-auto px-5 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          {items.map((item, i) => (
             <div key={item.id} className="pointer-events-none relative w-36 shrink-0 snap-start text-left transition has-[.open:active]:scale-[0.97]">
               {open(item)}
               <span className="relative block">
                 <Thumb item={item} className="aspect-square w-full rounded-2xl" />
-                <span className="absolute left-2 top-2 rounded-full bg-white px-2 py-0.5 text-2xs font-bold text-ink-800 shadow-sm">
+                <span className="absolute left-2 top-2 rounded-full bg-white px-2 py-0.5 text-2xs font-bold tabular-nums text-ink-800 shadow-sm">
                   #{i + 1}
                 </span>
                 {plus(item, "absolute bottom-0.5 right-0.5")}
@@ -89,25 +97,9 @@ export function PopularRow({ items, currency, onPick, onOpen }: { items: MenuIte
               </span>
               {dealPrice(item, currency, "text-xs font-semibold text-ink-500", true)}
             </div>
-          ) : (
-            <div
-              key={item.id}
-              className="pointer-events-none relative flex w-40 shrink-0 snap-start flex-col rounded-2xl bg-white p-3 text-left shadow-sm transition has-[.open:active]:scale-[0.97]"
-            >
-              {open(item)}
-              <span className="-my-1.5 -mr-1.5 flex items-center justify-between">
-                <span className="text-2xs font-bold text-accent-700">#{i + 1}</span>
-                {plus(item, "relative")}
-              </span>
-              <span className="mt-1.5 line-clamp-2 text-sm font-bold leading-snug text-ink-900">
-                {item.vegetarian && <VegMark className="mr-1" />}
-                {item.name}
-              </span>
-              <span className="mt-auto block pt-1">{dealPrice(item, currency, "text-xs font-semibold text-ink-500", true)}</span>
-            </div>
-          )
-        )}
-      </div>
+          ))}
+        </div>
+      )}
     </section>
   );
 }
