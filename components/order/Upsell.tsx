@@ -52,7 +52,8 @@ export function PopularRow({ items: ranked, currency, onPick, onOpen }: { items:
   if (ranked.length < 3) return null;
   // Top three of each menu group (Mamak, Beverage…); groups ordered by their best seller, rank counted inside the group.
   const seen: Record<string, number> = {};
-  const items = ranked.filter((i) => (seen[i.category] = (seen[i.category] ?? 0) + 1) <= 3 && Object.keys(seen).length <= 6); // six groups at most
+  const top = ranked.filter((i) => (seen[i.category] = (seen[i.category] ?? 0) + 1) <= 3 && Object.keys(seen).length <= 6); // six groups at most
+  const items = [...new Set(top.map((i) => i.category))].flatMap((c) => top.filter((i) => i.category === c)); // a group's dishes side by side
   const rank = (i: MenuItem) => items.filter((o) => o.category === i.category).indexOf(i) + 1;
   // Card opens the dish, + adds one (same as the menu cards).
   const open = (item: MenuItem) => (
@@ -79,7 +80,7 @@ export function PopularRow({ items: ranked, currency, onPick, onOpen }: { items:
         // Without most photos a big letter square says nothing: a ranked chart instead.
         <ChartRows
           bleed="-mx-5 px-5 scroll-px-5"
-          rows={[...new Set(items.map((i) => i.category))].flatMap((c) => items.filter((i) => i.category === c)).map((item) => ({ id: item.id, name: item.name, veg: item.vegetarian, image: item.imageUrl, group: item.category, lead: String(rank(item)), price: dealPrice(item, currency, "") }))}
+          rows={items.map((item) => ({ id: item.id, name: item.name, veg: item.vegetarian, image: item.imageUrl, group: item.category, lead: String(rank(item)), price: dealPrice(item, currency, "") }))}
           onOpen={(id) => onOpen(byId.get(id)!)}
           onAdd={(id) => onPick(byId.get(id)!)}
         />
