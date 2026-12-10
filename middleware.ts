@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { createServerClient, type CookieOptions } from "@supabase/ssr";
 import { PLACE_COOKIE, placeHome } from "@/lib/place";
 import { lastPlaceId } from "@/lib/places";
-import { cookieDomain, storeSlug } from "@/lib/store-host";
+import { cookieDomain, pathSlug, storeSlug } from "@/lib/store-host";
 
 // Store address -> outlet, kept a minute per server instance so the home page
 // doesn't pay a lookup every visit. ponytail: per-instance cache; a renamed address shows within a minute.
@@ -54,19 +54,23 @@ export async function middleware(request: NextRequest) {
   const path = request.nextUrl.pathname;
 
   // a1bistro.bizeazy.my: the restaurant's own page, signed in or not, at its own address.
-  const slug = path === "/" ? storeSlug(request.headers.get("host")) : undefined;
-  if (slug !== undefined) {
+  const host = request.headers.get("host");
+  const sub = path === "/" ? storeSlug(host) : undefined; // undefined: not a store address
+  const slug = sub !== undefined ? sub : pathSlug(path); // no store domain yet: /a1bistro does the same
+  if (sub !== undefined || slug) {
     let hit = slug ? slugs.get(slug) : undefined;
     if (slug && (!hit || Date.now() - hit.at > 60_000)) {
       const { data } = await supabase.rpc("guest_outlet_by_slug", { p_slug: slug });
       hit = { id: typeof data === "string" ? data : null, at: Date.now() };
       slugs.set(slug, hit);
     }
-    // Unknown, closed or reserved name: the normal 404 page (the path doesn't exist).
-    const res = NextResponse.rewrite(new URL(hit?.id ? `/s/${hit.id}` : "/store-not-found", request.url), { request });
-    response.cookies.getAll().forEach((c) => res.cookies.set(c));
-    if (hit?.id) res.cookies.set(PLACE_COOKIE, hit.id, { path: "/", maxAge: 31536000, sameSite: "lax" });
-    return res;
+    // A store address with an unknown, closed or reserved name gets the 404 page; an unknown /name just carries on.
+    if (hit?.id || sub !== undefined) {
+      const res = NextResponse.rewrite(new URL(hit?.id ? `/s/${hit.id}` : "/store-not-found", request.url), { request });
+      response.cookies.getAll().forEach((c) => res.cookies.set(c));
+      if (hit?.id) res.cookies.set(PLACE_COOKIE, hit.id, { path: "/", maxAge: 31536000, sameSite: "lax" });
+      return res;
+    }
   }
 
   const home = placeHome(request.cookies.get(PLACE_COOKIE)?.value);

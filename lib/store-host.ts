@@ -2,6 +2,14 @@
 // The slug is the owner's choice in the BizEazy POS dashboard; guest_outlet_by_slug turns it into the outlet.
 const DOMAIN = process.env.NEXT_PUBLIC_STORE_DOMAIN?.toLowerCase() || null;
 const RESERVED = new Set(["www", "app", "api", "admin", "pos", "wallet", "hub", "mail"]);
+// Until a domain is bought: wallet.vercel.app/a1bistro. Names that are already pages here can't be store names.
+const PAGES = new Set(["auth", "booking", "customer", "invite", "k", "kiosk", "login", "order", "r", "refund", "s", "scan", "manifest"]);
+const SLUG = /^[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?$/;
+
+export function pathSlug(path: string): string | null {
+  const s = path.slice(1).toLowerCase();
+  return SLUG.test(s) && !RESERVED.has(s) && !PAGES.has(s) ? s : null;
+}
 
 const bare = (host: string | null | undefined) => host?.split(":")[0].toLowerCase() ?? "";
 
@@ -10,7 +18,7 @@ export function storeSlug(host: string | null): string | null | undefined {
   const h = bare(host);
   if (!DOMAIN || !h.endsWith("." + DOMAIN)) return undefined;
   const slug = h.slice(0, -DOMAIN.length - 1);
-  return /^[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?$/.test(slug) && !RESERVED.has(slug) ? slug : null;
+  return SLUG.test(slug) && !RESERVED.has(slug) ? slug : null;
 }
 
 // One sign-in across every store address (and the bare domain).
