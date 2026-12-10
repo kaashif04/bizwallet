@@ -74,8 +74,8 @@ export default function MenuView({
           {/* Small phones: the name needs the room more than the logo. */}
           {logoUrl && <BranchLogo name={title} logoUrl={logoUrl} className="hidden h-11 w-11 rounded-xl min-[360px]:block" />}
           <span className="min-w-0 flex-1">
-            <h1 className="truncate text-lg font-bold leading-tight text-slate-900">{title}</h1>
-            <span className="block truncate text-xs font-semibold text-accent-700">{subtitle}</span>
+            <h1 className="line-clamp-2 break-words text-lg font-bold leading-tight text-slate-900">{title}</h1>
+            <span className="block line-clamp-2 text-xs font-semibold text-accent-700">{subtitle}</span>
           </span>
           {query === null && (
             <button
