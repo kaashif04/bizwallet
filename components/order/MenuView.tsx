@@ -52,6 +52,18 @@ export default function MenuView({
   const sectionRefs = useRef<Record<string, HTMLElement | null>>({});
   // Search: every word, in the name or description ("teh ais", "roti telur").
   const [query, setQuery] = useState<string | null>(null);
+  // Large phone text: the buttons eat the row, so the name drops to its own line (width in rem, so it follows the text size).
+  const head = useRef<HTMLDivElement>(null);
+  const [tight, setTight] = useState(false);
+  useLayoutEffect(() => {
+    const el = head.current;
+    if (!el) return;
+    const measure = () => setTight(el.clientWidth / parseFloat(getComputedStyle(document.documentElement).fontSize) < 19);
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
   const words = (query ?? "").trim().toLowerCase().split(/\s+/).filter(Boolean);
   const found = words.length
     ? items.filter((i) => {
@@ -69,11 +81,11 @@ export default function MenuView({
     <div className="mx-auto max-w-md">
       {/* Sticky header + category chips */}
       <div className="sticky top-0 z-20 bg-ink-50">
-        <div className="flex items-center gap-3 px-5 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))]">
+        <div ref={head} className="flex flex-wrap items-center gap-x-3 gap-y-2 px-5 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))]">
           {homeHref && <HomeButton href={homeHref} />}
           {/* Small phones: the name needs the room more than the logo. */}
           {logoUrl && <BranchLogo name={title} logoUrl={logoUrl} className="hidden h-11 w-11 rounded-xl min-[360px]:block" />}
-          <span className="min-w-0 flex-1">
+          <span className={tight ? "order-last basis-full" : "min-w-0 flex-1"}>
             <h1 className="line-clamp-2 break-words text-lg font-bold leading-tight text-slate-900">{title}</h1>
             <span className="block line-clamp-2 text-xs font-semibold text-accent-700">{subtitle}</span>
           </span>
@@ -82,7 +94,7 @@ export default function MenuView({
               type="button"
               onClick={() => setQuery("")}
               aria-label="Search the menu"
-              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white text-slate-700 shadow-sm transition active:scale-90"
+              className={`${tight ? "ml-auto " : ""}flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white text-slate-700 shadow-sm transition active:scale-90`}
             >
               <svg viewBox="0 0 20 20" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" aria-hidden="true">
                 <circle cx="9" cy="9" r="6" />
