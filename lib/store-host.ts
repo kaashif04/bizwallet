@@ -3,7 +3,7 @@
 const DOMAIN = process.env.NEXT_PUBLIC_STORE_DOMAIN?.toLowerCase() || null;
 const RESERVED = new Set(["www", "app", "api", "admin", "pos", "wallet", "hub", "mail"]);
 // Until a domain is bought: wallet.vercel.app/a1bistro. Names that are already pages here can't be store names.
-const PAGES = new Set(["auth", "booking", "customer", "invite", "k", "kiosk", "login", "order", "r", "refund", "s", "scan", "manifest"]);
+const PAGES = new Set(["auth", "booking", "customer", "invite", "k", "kiosk", "login", "order", "r", "refund", "s", "scan", "manifest", "avatars", "cards", "games", "mascot", "tiles"]);
 const SLUG = /^[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?$/;
 
 export function pathSlug(path: string): string | null {
