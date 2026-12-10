@@ -48,8 +48,12 @@ const dealPrice = (item: MenuItem, currency: string, className: string, tag = fa
 );
 
 // "Popular here": a swipeable row at the top of the menu.
-export function PopularRow({ items, currency, onPick, onOpen }: { items: MenuItem[]; currency: string; onPick: (i: MenuItem) => void; onOpen: (i: MenuItem) => void }) {
-  if (items.length < 3) return null;
+export function PopularRow({ items: ranked, currency, onPick, onOpen }: { items: MenuItem[]; currency: string; onPick: (i: MenuItem) => void; onOpen: (i: MenuItem) => void }) {
+  if (ranked.length < 3) return null;
+  // Top three of each menu group (Mamak, Beverage…); groups ordered by their best seller, rank counted inside the group.
+  const seen: Record<string, number> = {};
+  const items = ranked.filter((i) => (seen[i.category] = (seen[i.category] ?? 0) + 1) <= 3 && Object.keys(seen).length <= 6); // six groups at most
+  const rank = (i: MenuItem) => items.filter((o) => o.category === i.category).indexOf(i) + 1;
   // Card opens the dish, + adds one (same as the menu cards).
   const open = (item: MenuItem) => (
     <button type="button" onClick={() => onOpen(item)} aria-label={item.name} className="open pointer-events-auto absolute inset-0 rounded-2xl" />
@@ -75,23 +79,24 @@ export function PopularRow({ items, currency, onPick, onOpen }: { items: MenuIte
         // Without most photos a big letter square says nothing: a ranked chart instead.
         <ChartRows
           bleed="-mx-5 px-5 scroll-px-5"
-          rows={items.map((item, i) => ({ id: item.id, name: item.name, veg: item.vegetarian, image: item.imageUrl, lead: String(i + 1), price: dealPrice(item, currency, "") }))}
+          rows={[...new Set(items.map((i) => i.category))].flatMap((c) => items.filter((i) => i.category === c)).map((item) => ({ id: item.id, name: item.name, veg: item.vegetarian, image: item.imageUrl, group: item.category, lead: String(rank(item)), price: dealPrice(item, currency, "") }))}
           onOpen={(id) => onOpen(byId.get(id)!)}
           onAdd={(id) => onPick(byId.get(id)!)}
         />
       ) : (
         <div className="-mx-5 flex snap-x scroll-px-5 gap-3 overflow-x-auto px-5 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-          {items.map((item, i) => (
+          {items.map((item) => (
             <div key={item.id} className="pointer-events-none relative w-36 shrink-0 snap-start text-left transition has-[.open:active]:scale-[0.97]">
               {open(item)}
               <span className="relative block">
                 <Thumb item={item} className="aspect-square w-full rounded-2xl" />
                 <span className="absolute left-2 top-2 rounded-full bg-white px-2 py-0.5 text-2xs font-bold tabular-nums text-ink-800 shadow-sm">
-                  #{i + 1}
+                  #{rank(item)}
                 </span>
                 {plus(item, "absolute bottom-0.5 right-0.5")}
               </span>
-              <span className="mt-2 line-clamp-2 text-sm font-bold leading-snug text-ink-900">
+              <span className="mt-2 block truncate text-2xs font-bold uppercase tracking-wide text-ink-500">{item.category}</span>
+              <span className="line-clamp-2 text-sm font-bold leading-snug text-ink-900">
                 {item.vegetarian && <VegMark className="mr-1" />}
                 {item.name}
               </span>
