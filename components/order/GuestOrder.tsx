@@ -110,7 +110,8 @@ export default function GuestOrder(
       ? Promise.resolve({ data: props.initialMenu, error: null })
       : supabase.rpc("guest_get_menu", props.token ? { p_token: props.token } : { p_outlet: props.outletId })
     ).then(({ data, error }) => {
-        if (error) return setLoadError(error.message);
+        // Only BizEazy POS's own messages (raise exception -> P0001) are meant for guests; never a raw database error.
+        if (error) return setLoadError(error.code === "P0001" ? error.message : "We can't find this restaurant. Check the link, or ask the staff for a new one.");
         const m = data as GuestMenu;
         setMenu(m);
         rememberPlace(m.outlet.id);
@@ -504,7 +505,7 @@ function CartReview({
   const [pickupAt, setPickupAt] = useState<string | null>(null); // null = now
   // Delivery (pickup menus at branches that deliver). A WhatsApp link with ?delivery=1 starts on it.
   const [mode, setMode] = useState<"pickup" | "delivery">(() =>
-    !closed && typeof location !== "undefined" && location.search.includes("delivery=1") ? "delivery" : "pickup"
+    !closed && typeof location !== "undefined" && (location.search.includes("delivery=1") || location.pathname.endsWith("/delivery")) ? "delivery" : "pickup"
   );
   const [ds, setDs] = useState<DeliveryState>(() => emptyDelivery());
   const [slotsRefresh, setSlotsRefresh] = useState(0);

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { notFound } from "next/navigation";
 import { CartProvider } from "@/components/order/cart-context";
 import GuestOrder from "@/components/order/GuestOrder";
 import { billplzEnabled } from "@/lib/billplz";
@@ -9,6 +10,8 @@ import { loadStore, orderingStatus } from "@/lib/hours";
 // Pickup pre-order (no table). Only works when the outlet enabled pickup in
 // BizEazy POS, and only once online payment is set up (pickup is paid first).
 export default async function PickupOrderPage({ params }: { params: { outletId: string } }) {
+  // /order/p/a1bistro: not an outlet id, so the not-found page rather than a database error.
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(params.outletId)) notFound();
   if (!billplzEnabled()) {
     return (
       <main className="mx-auto flex min-h-dvh max-w-md flex-col items-center justify-center px-6 text-center">

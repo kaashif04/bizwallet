@@ -56,7 +56,10 @@ export async function middleware(request: NextRequest) {
   // a1bistro.bizeazy.my: the restaurant's own page, signed in or not, at its own address.
   const host = request.headers.get("host");
   const sub = path === "/" ? storeSlug(host) : undefined; // undefined: not a store address
-  const slug = sub !== undefined ? sub : pathSlug(path); // no store domain yet: /a1bistro does the same
+  // /a1bistro/order and /a1bistro/delivery: that restaurant's pickup menu, query string kept (?src=wa, ?item=).
+  const [, first, action, extra] = path.split("/");
+  const order = extra === undefined && (action === "order" || action === "delivery") ? action : null;
+  const slug = sub !== undefined ? sub : pathSlug(order ? `/${first}` : path); // no store domain yet: /a1bistro does the same
   if (sub !== undefined || slug) {
     let hit = slug ? slugs.get(slug) : undefined;
     if (slug && (!hit || Date.now() - hit.at > 60_000)) {
@@ -64,9 +67,11 @@ export async function middleware(request: NextRequest) {
       hit = { id: typeof data === "string" ? data : null, at: Date.now() };
       slugs.set(slug, hit);
     }
-    // A store address with an unknown, closed or reserved name gets the 404 page; an unknown /name just carries on.
-    if (hit?.id || sub !== undefined) {
-      const res = NextResponse.rewrite(new URL(hit?.id ? `/s/${hit.id}` : "/store-not-found", request.url), { request });
+    // A store address with an unknown, closed or reserved name gets the 404 page; an unknown /name just carries on,
+    // and an unknown /name/order gets the 404 too.
+    if (hit?.id || sub !== undefined || order) {
+      const to = !hit?.id ? "/store-not-found" : order ? `/order/p/${hit.id}${request.nextUrl.search}` : `/s/${hit.id}`;
+      const res = NextResponse.rewrite(new URL(to, request.url), { request });
       response.cookies.getAll().forEach((c) => res.cookies.set(c));
       if (hit?.id) res.cookies.set(PLACE_COOKIE, hit.id, { path: "/", maxAge: 31536000, sameSite: "lax" });
       return res;
