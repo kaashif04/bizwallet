@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { km } from "@/lib/preorder";
 
 // Delivery: the customer types and picks their building, street or taman (suggestions as they type),
 // or uses their current location, then adds house/unit no. as text for the rider, like Grab and
@@ -63,11 +64,14 @@ export default function DeliveryAddress({
   info,
   value,
   onChange,
+  priced = true,
 }: {
   outletId: string;
   info: DeliveryInfo;
   value: DeliveryState;
   onChange: (f: (d: DeliveryState) => DeliveryState) => void;
+  /** false: the restaurant's own rider at a set fee (pre-orders), no Lalamove price; the database checks the distance. */
+  priced?: boolean;
 }) {
   const [search, setSearch] = useState("");
   const [results, setResults] = useState<Place[] | null>(null);
@@ -87,6 +91,10 @@ export default function DeliveryAddress({
     const n = ++seq.current;
     typed.current++;
     setResults(null);
+    if (!priced) {
+      const far = km(info, { lat, lng }) > info.max_km;
+      return onChange((d) => ({ ...d, lat, lng, address, unit: unit ?? d.unit, quote: null, quoting: false, error: far ? `Sorry, we deliver within ${info.max_km} km of the restaurant.` : null }));
+    }
     onChange((d) => ({ ...d, lat, lng, address, unit: unit ?? d.unit, quote: null, quoting: true, error: null }));
     try {
       const q = await fetchQuote(outletId, { lat, lng, address });
@@ -98,11 +106,11 @@ export default function DeliveryAddress({
 
   // Remember the address (with the unit typed later) once it has a price.
   useEffect(() => {
-    if (!value.quote || value.lat == null || value.lng == null) return;
+    if ((priced ? !value.quote : value.error) || value.lat == null || value.lng == null) return;
     try {
       localStorage.setItem(LAST, JSON.stringify({ lat: value.lat, lng: value.lng, address: value.address, unit: value.unit }));
     } catch {}
-  }, [value.quote, value.lat, value.lng, value.address, value.unit]);
+  }, [priced, value.quote, value.error, value.lat, value.lng, value.address, value.unit]);
 
   // A building the owner pinned: exact point, no typing; the customer only adds floor/company.
   function pickSpot(sp: DeliverySpot) {
@@ -295,6 +303,9 @@ export default function DeliveryAddress({
         <p role="alert" className="text-sm font-semibold text-rose-700">
           {value.error}
         </p>
+      )}
+      {!priced && picked && !value.error && (
+        <p className="text-sm text-ink-700">Delivered by our own rider · about {km(info, { lat: value.lat!, lng: value.lng! }).toFixed(1)} km</p>
       )}
       {value.quote && (
         <p className="text-sm text-ink-700">

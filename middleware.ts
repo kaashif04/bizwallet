@@ -56,9 +56,10 @@ export async function middleware(request: NextRequest) {
   // a1bistro.bizeazy.my: the restaurant's own page, signed in or not, at its own address.
   const host = request.headers.get("host");
   const sub = path === "/" ? storeSlug(host) : undefined; // undefined: not a store address
-  // /a1bistro/order and /a1bistro/delivery: that restaurant's pickup menu, query string kept (?src=wa, ?item=).
+  // /a1bistro/order and /a1bistro/delivery: that restaurant's pickup menu, query string kept (?src=wa, ?item=);
+  // /a1bistro/preorder: its pre-order offer.
   const [, first, action, extra] = path.split("/");
-  const order = extra === undefined && (action === "order" || action === "delivery") ? action : null;
+  const order = extra === undefined && (action === "order" || action === "delivery" || action === "preorder") ? action : null;
   const slug = sub !== undefined ? sub : pathSlug(order ? `/${first}` : path); // no store domain yet: /a1bistro does the same
   if (sub !== undefined || slug) {
     let hit = slug ? slugs.get(slug) : undefined;
@@ -70,7 +71,10 @@ export async function middleware(request: NextRequest) {
     // A store address with an unknown, closed or reserved name gets the 404 page; an unknown /name just carries on,
     // and an unknown /name/order gets the 404 too.
     if (hit?.id || sub !== undefined || order) {
-      const to = !hit?.id ? "/store-not-found" : order ? `/order/p/${hit.id}${request.nextUrl.search}` : `/s/${hit.id}`;
+      const q = new URLSearchParams(request.nextUrl.search);
+      if (order === "preorder" && !q.has("preorder")) q.set("preorder", "");
+      const qs = q.toString();
+      const to = !hit?.id ? "/store-not-found" : order ? `/order/p/${hit.id}${qs ? `?${qs}` : ""}` : `/s/${hit.id}`;
       const res = NextResponse.rewrite(new URL(to, request.url), { request });
       response.cookies.getAll().forEach((c) => res.cookies.set(c));
       if (hit?.id) res.cookies.set(PLACE_COOKIE, hit.id, { path: "/", maxAge: 31536000, sameSite: "lax" });

@@ -16,6 +16,8 @@ import ChallengeCard, { type Challenge } from "@/components/store/ChallengeCard"
 import InviteCard from "@/components/store/InviteCard";
 import DishRails, { type Dish } from "@/components/store/DishRails";
 import DealsRow from "@/components/order/DealsRow";
+import PreorderCard from "@/components/order/PreorderCard";
+import type { PreorderOffer } from "@/lib/preorder";
 import type { Deal } from "@/lib/deals";
 import NotificationBell from "@/components/customer/NotificationBell";
 import { SectionTitle } from "@/components/customer/ui";
@@ -40,7 +42,7 @@ export default async function StorePage({
   if (!/^[0-9a-f-]{36}$/i.test(params.outletId)) notFound();
   const supabase = createClient();
   // Two rounds to the database, not seven: everything that only needs the store and the user goes in round two.
-  const [{ data }, logos, { data: bannerData }, { data: dishData }, { data: auth }, { data: bookingCfg }, { data: deliveryInfo }, { data: dealData }, branchNames] = await Promise.all([
+  const [{ data }, logos, { data: bannerData }, { data: dishData }, { data: auth }, { data: bookingCfg }, { data: deliveryInfo }, { data: dealData }, branchNames, { data: preorderData }] = await Promise.all([
     supabase.rpc("guest_store", { p_outlet: params.outletId }),
     outletLogos(supabase),
     supabase.rpc("wallet_banners", { p_outlet: params.outletId }),
@@ -50,6 +52,7 @@ export default async function StorePage({
     supabase.rpc("guest_delivery_info", { p_outlet: params.outletId }), // null = no delivery here
     supabase.rpc("wallet_deals", { p_outlet: params.outletId }),
     outletNames(supabase),
+    supabase.rpc("guest_preorder_offers", { p_outlet: params.outletId }), // [] = none open
   ]);
   const store = data as Store | null;
   if (!store) notFound();
@@ -250,6 +253,9 @@ export default async function StorePage({
         </header>
 
         <div className="mt-5 space-y-8 px-4">
+          {/* Pre-orders are paid online: only once the branch can take payments. */}
+          {billplzEnabled() && ((preorderData ?? []) as PreorderOffer[]).map((o) => <PreorderCard key={o.id} offer={o} outletId={store.id} />)}
+
           {actions.length > 0 && (
             // Ordering lives in the bottom bar; these are the extras: one row of equal tiles, never an orphan on a second line.
             <nav aria-label="Quick actions" className="grid auto-cols-fr grid-flow-col gap-2">

@@ -32,6 +32,8 @@ import OrderAgain from "./OrderAgain";
 import { rebuild, type PastOrder } from "@/lib/reorder";
 import { CartUpsell, PairNudge, PopularRow, goesWith, type Suggestions } from "./Upsell";
 import DealsRow from "./DealsRow";
+import PreorderCard from "./PreorderCard";
+import type { PreorderOffer } from "@/lib/preorder";
 import type { Deal } from "@/lib/deals";
 
 // ponytail: BizEazy POS's guest_get_menu doesn't return a currency yet; every outlet is MYR today.
@@ -58,6 +60,7 @@ export default function GuestOrder(
   const [banners, setBanners] = useKept<Banner[]>(k + "banners", []);
   const [deals, setDeals] = useKept<Deal[]>(k + "deals", []);
   const [suggestions, setSuggestions] = useKept<Suggestions | null>(k + "suggestions", null);
+  const [preorders, setPreorders] = useState<PreorderOffer[]>([]);
   const [nudge, setNudge] = useState<{ item: MenuItem; after: string } | null>(null);
   const [vegOnly, setVegOnly] = useVegOnly();
   const [lastOrder, setLastOrder] = useKept<PastOrder | null>(k + "lastOrder", null);
@@ -128,6 +131,9 @@ export default function GuestOrder(
           .then(({ data }) => data && setSuggestions(data as Suggestions));
         loadLoyalty(m.outlet.id);
         if (!props.token) {
+          supabase
+            .rpc("guest_preorder_offers", { p_outlet: m.outlet.id })
+            .then(({ data }) => setPreorders((data ?? []) as PreorderOffer[]));
           supabase
             .rpc("guest_delivery_info", { p_outlet: m.outlet.id })
             .then(({ data }) => data && setDelivery(data as DeliveryInfo));
@@ -346,8 +352,11 @@ export default function GuestOrder(
           )
         }
         intro={
-          (onMenu.length > 0 || banners.length > 0 || popular.length >= 3) && (
+          (preorders.length > 0 || onMenu.length > 0 || banners.length > 0 || popular.length >= 3) && (
             <>
+              {preorders.map((o) => (
+                <PreorderCard key={o.id} offer={o} outletId={menu.outlet.id} />
+              ))}
               <DealsRow
                 deals={onMenu}
                 onDish={(id) => {
@@ -662,7 +671,8 @@ function CartReview({
     }
     requestId.current = null;
     if (guest && phoneOk(payPhone)) contact();
-    saveClaimToken(data.id, data.claim_token, window.location.pathname, signedIn ? 0 : earns);
+    // The long form for pickup: /a1bistro/order would lose the status page's way home and prep time.
+    saveClaimToken(data.id, data.claim_token, token ? window.location.pathname : `/order/p/${menu.outlet.id}`, signedIn ? 0 : earns);
     if (data.status !== "awaiting_payment") return onPlaced(data.id);
 
     // Paying now (pickup always): the kitchen only sees it once paid.

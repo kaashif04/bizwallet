@@ -138,6 +138,9 @@ export type GuestOrderStatus = {
   table_due?: number | null; // still to pay at the counter for this table (open bill)
   member_linked: boolean;
   pickup_at?: string | null; // order ahead: the time the customer chose
+  scheduled?: boolean; // a paid pre-order waiting for its day (goes to the kitchen at prep time)
+  preorder_date?: string | null; // pre-order day and window, once guest_order_status returns them
+  preorder_window?: string | null;
   // Delivery orders (Lalamove): the driver's progress. status: waiting | booking | assigning |
   // on_going (driver heading to the restaurant) | picked_up | completed | cancelled
   delivery?: {

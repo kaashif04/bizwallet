@@ -11,6 +11,7 @@ import HomeButton from "@/components/order/HomeButton";
 import StatusOrb, { type OrbStage } from "@/components/order/StatusOrb";
 import AnimatedNumber from "@/components/customer/AnimatedNumber";
 import { loadStore } from "@/lib/hours";
+import { dayLabel, loadSlot, windowLabel, type PreorderSlot } from "@/lib/preorder";
 import { loadClaimToken, loadContact, loadMenuPath, loadOrderPoints, phoneOk, saveContact, type GuestContact, type GuestOrderStatus } from "@/lib/guest-order";
 
 const STEPS: Record<string, string> = {
@@ -70,7 +71,10 @@ export default function GuestOrderStatusPage({ params }: { params: { id: string 
   const [contact, setContact] = useState<GuestContact | null>(null);
   const [phone, setPhone] = useState("");
   const [points, setPoints] = useState(0);
+  // A pre-order's day and window: from the status once BizPos returns them, else as placed on this phone.
+  const [kept, setKept] = useState<PreorderSlot | null>(null);
   useEffect(() => {
+    setKept(loadSlot(params.id));
     setContact(loadContact());
     setPoints(loadOrderPoints(params.id));
     supabase.auth.getUser().then(({ data }) => data.user && setSignedIn(true));
@@ -259,6 +263,8 @@ export default function GuestOrderStatusPage({ params }: { params: { id: string 
   }
 
   const sym = currencySymbol("MYR");
+  const slot = order.preorder_date && order.preorder_window ? { date: order.preorder_date, window: order.preorder_window, delivery: !!order.delivery } : kept;
+  const slotText = slot && `${slot.delivery ? "Delivering" : "Pickup"} ${dayLabel(slot.date)}, ${windowLabel(slot.window)}`;
   const headline =
     order.status === "cancelled"
       ? "Your order was cancelled by the restaurant"
@@ -266,6 +272,8 @@ export default function GuestOrderStatusPage({ params }: { params: { id: string 
       ? order.reject_reason === "Cancelled by customer"
         ? "Order cancelled"
         : "The outlet couldn't take this order"
+      : order.status === "pending" && order.paid && slotText && (order.scheduled ?? true)
+        ? slotText
       : order.status === "pending" && order.paid && order.pickup_at && new Date(order.pickup_at) > new Date()
         ? `Booked for ${pickupLabel(order.pickup_at)}. We start it just before.`
       : order.status === "awaiting_payment" || order.status === "pending"
@@ -318,7 +326,7 @@ export default function GuestOrderStatusPage({ params }: { params: { id: string 
                 </svg>
               </span>
               <p className="mt-4 text-lg font-bold text-ink-900">{arrival === "paid" ? "Payment received" : "Order placed"}</p>
-              <p className="mt-1 text-sm text-ink-500">{order.status === "pending" ? "Waiting for the outlet to confirm" : "Sent to the kitchen"}</p>
+              <p className="mt-1 text-sm text-ink-500">{order.status === "pending" ? (slotText ?? "Waiting for the outlet to confirm") : "Sent to the kitchen"}</p>
             </motion.div>
           </motion.div>
         )}
@@ -337,6 +345,8 @@ export default function GuestOrderStatusPage({ params }: { params: { id: string 
         <span className="rounded-full bg-brand-50 px-2.5 py-1 text-2xs font-bold text-brand-700">
           {order.table_label
             ? `Table ${order.table_label}`
+            : slot
+              ? `Pre-order · ${dayLabel(slot.date)}`
             : order.delivery
               ? "Delivery"
               : order.pickup_at
@@ -357,6 +367,9 @@ export default function GuestOrderStatusPage({ params }: { params: { id: string 
       >
         {headline}
       </motion.h1>
+      {headline === slotText && (
+        <p className="mt-2 text-center text-sm text-ink-500">Paid and booked. The kitchen starts it on the day; we&apos;ll show it here.</p>
+      )}
 
       {order.status === "awaiting_payment" && (
         <div className="mt-5 rounded-2xl bg-white p-5 text-center">
@@ -471,7 +484,7 @@ export default function GuestOrderStatusPage({ params }: { params: { id: string 
                 ? order.table_label
                   ? "Paid. Your food comes to your table, and you can leave when you're done."
                   : order.delivery
-                    ? "Paid. A Lalamove driver brings it to you."
+                    ? order.delivery.own ? "Paid. Our own rider brings it to you." : "Paid. A Lalamove driver brings it to you."
                     : prep && !order.pickup_at && order.kitchen_status !== "ready"
                       ? `Paid. Ready in about ${prep} min. Collect it at the counter.`
                       : "Paid. Collect it at the counter when it's ready."
