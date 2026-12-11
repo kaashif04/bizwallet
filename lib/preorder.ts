@@ -56,23 +56,6 @@ export function cutoffLabel(closesAt: string): string {
 
 export const rm = (n: number) => `RM ${n.toFixed(2)}`;
 
-// The day and window an order was placed for, kept on the phone that placed it:
-// guest_order_status reports scheduled but not (yet) the slot.
-const slotKey = (id: string) => `bw_preorder:${id}`;
-export type PreorderSlot = { date: string; window: string; delivery: boolean };
-export function saveSlot(id: string, s: PreorderSlot) {
-  try {
-    localStorage.setItem(slotKey(id), JSON.stringify(s));
-  } catch {}
-}
-export function loadSlot(id: string): PreorderSlot | null {
-  try {
-    return JSON.parse(localStorage.getItem(slotKey(id)) ?? "null");
-  } catch {
-    return null;
-  }
-}
-
 // Straight-line km, for the "x km" hint (the database decides with its own check).
 export function km(a: { lat: number; lng: number }, b: { lat: number; lng: number }): number {
   const r = (d: number) => (d * Math.PI) / 180;

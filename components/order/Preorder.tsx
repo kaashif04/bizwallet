@@ -7,7 +7,7 @@ import { AnimatePresence } from "framer-motion";
 import { createClient } from "@/lib/supabase/client";
 import { pickSummary, type MenuItem } from "@/lib/order-types";
 import { loadContact, phoneOk, saveClaimToken, saveContact, toMenu, toOrderItem, type GuestMenu, type PickupOutlet } from "@/lib/guest-order";
-import { cutoffLabel, dayLabel, rm, saveSlot, windowLabel, type PreorderOffer } from "@/lib/preorder";
+import { cutoffLabel, dayLabel, rm, windowLabel, type PreorderOffer } from "@/lib/preorder";
 import { useCart } from "./cart-context";
 import AddToCartSheet from "./AddToCartSheet";
 import DeliveryAddress, { emptyDelivery, type DeliveryState } from "./DeliveryAddress";
@@ -199,7 +199,6 @@ export default function Preorder({ outletId, offerId, initialMenu }: { outletId:
     const c = guest && phoneOk(payPhone) ? { mobile: payPhone.trim(), name: payName.trim() || undefined, email: email.trim() || undefined } : null;
     if (c) saveContact(c);
     saveClaimToken(data.id, data.claim_token, `/order/p/${outletId}`);
-    saveSlot(data.id, { date, window: win, delivery: delivering });
     if (data.status !== "awaiting_payment") {
       cart.clear();
       return router.push(`/order/status/${data.id}?placed=1`);

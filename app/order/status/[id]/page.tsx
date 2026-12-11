@@ -11,7 +11,7 @@ import HomeButton from "@/components/order/HomeButton";
 import StatusOrb, { type OrbStage } from "@/components/order/StatusOrb";
 import AnimatedNumber from "@/components/customer/AnimatedNumber";
 import { loadStore } from "@/lib/hours";
-import { dayLabel, loadSlot, windowLabel, type PreorderSlot } from "@/lib/preorder";
+import { dayLabel, windowLabel } from "@/lib/preorder";
 import { loadClaimToken, loadContact, loadMenuPath, loadOrderPoints, phoneOk, saveContact, type GuestContact, type GuestOrderStatus } from "@/lib/guest-order";
 
 const STEPS: Record<string, string> = {
@@ -71,10 +71,7 @@ export default function GuestOrderStatusPage({ params }: { params: { id: string 
   const [contact, setContact] = useState<GuestContact | null>(null);
   const [phone, setPhone] = useState("");
   const [points, setPoints] = useState(0);
-  // A pre-order's day and window: from the status once BizPos returns them, else as placed on this phone.
-  const [kept, setKept] = useState<PreorderSlot | null>(null);
   useEffect(() => {
-    setKept(loadSlot(params.id));
     setContact(loadContact());
     setPoints(loadOrderPoints(params.id));
     supabase.auth.getUser().then(({ data }) => data.user && setSignedIn(true));
@@ -263,7 +260,8 @@ export default function GuestOrderStatusPage({ params }: { params: { id: string 
   }
 
   const sym = currencySymbol("MYR");
-  const slot = order.preorder_date && order.preorder_window ? { date: order.preorder_date, window: order.preorder_window, delivery: !!order.delivery } : kept;
+  // A pre-order's day and window (null for every other order).
+  const slot = order.preorder_date && order.preorder_window ? { date: order.preorder_date, window: order.preorder_window, delivery: !!order.delivery } : null;
   const slotText = slot && `${slot.delivery ? "Delivering" : "Pickup"} ${dayLabel(slot.date)}, ${windowLabel(slot.window)}`;
   const headline =
     order.status === "cancelled"
