@@ -254,7 +254,7 @@ export default async function StorePage({
 
         <div className="mt-5 space-y-8 px-4">
           {/* Pre-orders are paid online: only once the branch can take payments. */}
-          {billplzEnabled() && ((preorderData ?? []) as PreorderOffer[]).map((o) => <PreorderCard key={o.id} offer={o} outletId={store.id} />)}
+          {billplzEnabled() && ((preorderData ?? []) as PreorderOffer[]).map((o, i) => <PreorderCard key={o.id} offer={o} outletId={store.id} first={i === 0} />)}
 
           {actions.length > 0 && (
             // Ordering lives in the bottom bar; these are the extras: one row of equal tiles, never an orphan on a second line.

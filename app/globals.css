@@ -120,3 +120,14 @@ input[type="number"] {
 @media (prefers-reduced-motion: reduce) {
   .shine::after { animation: none; display: none; }
 }
+
+/* Cards arriving: a short fade up, none for reduced motion. */
+@keyframes fade-up {
+  from { opacity: 0; transform: translateY(8px); }
+}
+.fade-up {
+  animation: fade-up 0.32s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .fade-up { animation: none; }
+}

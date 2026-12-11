@@ -354,8 +354,8 @@ export default function GuestOrder(
         intro={
           (preorders.length > 0 || onMenu.length > 0 || banners.length > 0 || popular.length >= 3) && (
             <>
-              {preorders.map((o) => (
-                <PreorderCard key={o.id} offer={o} outletId={menu.outlet.id} />
+              {preorders.map((o, i) => (
+                <PreorderCard key={o.id} offer={o} outletId={menu.outlet.id} first={i === 0} />
               ))}
               <DealsRow
                 deals={onMenu}

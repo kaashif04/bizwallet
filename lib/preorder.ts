@@ -27,6 +27,7 @@ export type PreorderOffer = {
   cutoff_time: string;
   items: PreorderItem[];
   days: PreorderDay[];
+  banner_url?: string | null; // the offer's banner: a wide food photo, no text, calm dark space on the left
 };
 
 const KL = "Asia/Kuala_Lumpur";
@@ -56,6 +57,43 @@ export function cutoffLabel(closesAt: string): string {
 
 export const rm = (n: number) => `RM ${n.toFixed(2)}`;
 
+// "20:00" -> "8pm", "20:30" -> "8:30pm".
+const clock = (t: string) => {
+  const [h, m] = t.split(":").map(Number);
+  return `${h % 12 || 12}${m ? `:${String(m).padStart(2, "0")}` : ""}${h >= 12 ? "pm" : "am"}`;
+};
+// "12:00-14:00" -> "12-2pm", "11:30-13:00" -> "11:30am-1pm".
+export function shortWindow(w: string): string {
+  const [a, b] = w.split("-");
+  if (!b) return w;
+  const x = clock(a), y = clock(b);
+  return x.slice(-2) === y.slice(-2) ? `${x.slice(0, -2)}-${y}` : `${x}-${y}`;
+}
+// What people call the slot: "Lunch" for 12-2pm, "Dinner" for 5-7pm.
+export function mealName(w: string): string {
+  const h = Number(w.slice(0, 2));
+  return h < 11 ? "Breakfast" : h < 15 ? "Lunch" : h < 17 ? "Tea" : "Dinner";
+}
+// "Order by 8pm the day before"
+export function cutoffRule(o: PreorderOffer): string {
+  const when = o.cutoff_days === 0 ? "the same day" : o.cutoff_days === 1 ? "the day before" : `${o.cutoff_days} days before`;
+  return `Order by ${clock(o.cutoff_time)} ${when}`;
+}
+// "Free delivery within 5 km" / "Delivery RM 5.00 within 5 km"
+export function deliveryLine(o: PreorderOffer): string {
+  const fee = Number(o.delivery_fee);
+  return `${fee === 0 ? "Free delivery" : `Delivery ${rm(fee)}`} within ${Number(o.delivery_km)} km`;
+}
+// "Value Set 1 (2-3 pax)" -> { name: "Value Set 1", pax: "2-3 pax" }
+export function splitPax(name: string): { name: string; pax: string | null } {
+  const m = name.match(/^(.*?)\s*\(([^()]*\bpax)\)\s*$/i);
+  return m ? { name: m[1], pax: m[2] } : { name, pax: null };
+}
+// The offer's banner, else its first dish photo; null = the designed gradient.
+export const offerImage = (o: PreorderOffer) => o.banner_url || o.items.find((i) => i.image_url)?.image_url || null;
+// "sets" when every dish is a set, else "items".
+export const unit = (o: PreorderOffer) => (o.items.every((i) => /\bset\b/i.test(i.name)) ? "set" : "item");
+
 // Straight-line km, for the "x km" hint (the database decides with its own check).
 export function km(a: { lat: number; lng: number }, b: { lat: number; lng: number }): number {
   const r = (d: number) => (d * Math.PI) / 180;
@@ -74,6 +112,14 @@ if (typeof process !== "undefined" && process.argv[1]?.endsWith("preorder.ts")) 
   eq(windowLabel("09:30-11:00"), "9:30-11:00am");
   eq(dayLabel("2026-12-21"), "Mon 21 Dec");
   eq(cutoffLabel("2026-12-20T12:00:00+00:00"), "Order by 8:00pm, Sun 20 Dec");
+  eq(shortWindow("12:00-14:00"), "12-2pm");
+  eq(shortWindow("17:00-19:00"), "5-7pm");
+  eq(shortWindow("11:30-13:00"), "11:30am-1pm");
+  eq(mealName("12:00-14:00"), "Lunch");
+  eq(mealName("17:00-19:00"), "Dinner");
+  eq(splitPax("Value Set 1 (2-3 pax)").pax, "2-3 pax");
+  eq(splitPax("Value Set 1 (2-3 pax)").name, "Value Set 1");
+  eq(splitPax("Nasi Lemak").pax, null);
   eq(Math.round(km({ lat: 3.140958, lng: 101.629855 }, { lat: 3.140958, lng: 101.674855 }) * 10) / 10, 5);
   console.log("preorder ok");
 }
