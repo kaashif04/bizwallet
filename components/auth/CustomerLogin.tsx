@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 
@@ -10,6 +10,26 @@ import { createClient } from "@/lib/supabase/client";
 function nextPath(): string {
   const r = new URLSearchParams(window.location.search).get("redirect");
   return r && r.startsWith("/") && !r.startsWith("//") ? r : "/";
+}
+
+// Google's own sign-in button (Google Identity Services): the account picker says
+// "continue to <our address>" instead of Supabase's, and the page never leaves.
+// Client id is public. ponytail: GIS only on hosts listed as Authorized JavaScript
+// origins in Google Cloud; add a host there and here together. Elsewhere the old
+// redirect sign-in stays.
+const GOOGLE_ID = "438736335982-6sgahehsjpt0jh8jpkml58g0ins4b6kd.apps.googleusercontent.com";
+const GIS_HOSTS = ["bizeazy-wallet.yabarr.com", "localhost:3000"];
+
+function loadGsi(): Promise<void> {
+  return new Promise((ok, bad) => {
+    if ((window as any).google?.accounts?.id) return ok();
+    const s = document.createElement("script");
+    s.src = "https://accounts.google.com/gsi/client";
+    s.async = true;
+    s.onload = () => ok();
+    s.onerror = bad;
+    document.head.appendChild(s);
+  });
 }
 
 export default function CustomerLogin() {
@@ -24,6 +44,61 @@ export default function CustomerLogin() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
+
+  const gBox = useRef<HTMLDivElement>(null);
+  const [gis, setGis] = useState(false);
+
+  useEffect(() => {
+    if (!GIS_HOSTS.includes(window.location.host)) return;
+    let dead = false;
+    let ro: ResizeObserver | undefined;
+    // Raw nonce goes to Supabase, its SHA-256 to Google; Supabase checks they match.
+    const raw = btoa(String.fromCharCode(...Array.from(crypto.getRandomValues(new Uint8Array(24)))));
+    (async () => {
+      const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(raw));
+      const hashed = Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("");
+      await loadGsi();
+      const box = gBox.current;
+      if (dead || !box) return;
+      const id = (window as any).google.accounts.id;
+      id.initialize({
+        client_id: GOOGLE_ID,
+        nonce: hashed,
+        callback: async ({ credential }: { credential: string }) => {
+          setError(null);
+          setInfo(null);
+          setLoading(true);
+          const { error } = await supabase.auth.signInWithIdToken({ provider: "google", token: credential, nonce: raw });
+          if (error) {
+            setLoading(false);
+            return setError(error.message);
+          }
+          // Same as /auth/callback: Google sign-ups carry no app metadata.
+          await supabase.rpc("ensure_member");
+          router.push(nextPath());
+          router.refresh();
+        },
+      });
+      id.renderButton(box, {
+        theme: "outline",
+        size: "large",
+        shape: "pill",
+        text: "continue_with",
+        logo_alignment: "center",
+        width: Math.min(400, box.clientWidth),
+      });
+      // Google draws nothing (0 px) for an origin it doesn't allow: keep the
+      // redirect button until its button really has a size.
+      const frame = box.querySelector("iframe");
+      if (!frame) return;
+      ro = new ResizeObserver(() => setGis(frame.offsetHeight > 0));
+      ro.observe(frame);
+    })().catch(() => {}); // script blocked: the redirect button stays
+    return () => {
+      dead = true;
+      ro?.disconnect();
+    };
+  }, [supabase, router]);
 
   function reset() {
     setError(null);
@@ -112,6 +187,8 @@ export default function CustomerLogin() {
       </div>
 
       {/* Google */}
+      <div ref={gBox} className={`flex justify-center ${gis ? "" : "h-0 overflow-hidden"}`} />
+      {!gis && (
       <button
         type="button"
         onClick={handleGoogle}
@@ -120,6 +197,7 @@ export default function CustomerLogin() {
         <GoogleIcon />
         Continue with Google
       </button>
+      )}
 
       <div className="my-6 flex items-center gap-4">
         <div className="h-px flex-1 bg-slate-200" />
