@@ -79,8 +79,11 @@ export default function CustomerLogin() {
           router.refresh();
         },
       });
+      // Same rule as layout.tsx: a pinned Light/Dark wins, else the phone's setting.
+      const pinned = document.documentElement.dataset.theme;
+      const dark = pinned ? pinned === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
       id.renderButton(box, {
-        theme: "outline",
+        theme: dark ? "filled_black" : "outline",
         size: "large",
         shape: "pill",
         text: "continue_with",
@@ -187,7 +190,7 @@ export default function CustomerLogin() {
       </div>
 
       {/* Google */}
-      <div ref={gBox} className={`flex justify-center ${gis ? "" : "h-0 overflow-hidden"}`} />
+      <div ref={gBox} className={`flex justify-center [color-scheme:light] ${gis ? "" : "h-0 overflow-hidden"}`} />
       {!gis && (
       <button
         type="button"
