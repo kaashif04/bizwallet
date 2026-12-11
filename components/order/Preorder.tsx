@@ -268,7 +268,7 @@ export default function Preorder({ outletId, offerId, initialMenu }: { outletId:
                 )}
                 <div className="min-w-0 flex-1">
                   <p className="text-base font-bold text-ink-900">{item.name}</p>
-                  {item.description && <p className="mt-0.5 line-clamp-3 text-sm text-ink-600">{item.description}</p>}
+                  {item.description && <p className="mt-0.5 text-sm text-ink-600">{item.description}</p>}
                   {offer.is_member ? (
                     <p className="mt-2 text-sm text-ink-700">
                       <span className="text-base font-bold tabular-nums text-ink-900">{rm(oi.member_price)}</span>
