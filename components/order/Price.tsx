@@ -53,7 +53,7 @@ export default function Price({
 // dark mode), read out as "was RM 123.75". `color` swaps the grey, e.g. light text on a photo.
 export function Was({ children, color = "text-ink-500", className = "" }: { children: React.ReactNode; color?: string; className?: string }) {
   return (
-    <s className={`whitespace-nowrap text-[length:max(13px,0.85em)] font-medium ${color} ${className}`}>
+    <s className={`relative whitespace-nowrap text-[length:max(13px,0.85em)] font-medium ${color} ${className}`}>
       <span className="sr-only">was </span>
       {children}
     </s>
