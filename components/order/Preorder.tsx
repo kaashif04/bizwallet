@@ -32,7 +32,7 @@ export default function Preorder({ outletId, offerId, initialMenu }: { outletId:
   const [menu, setMenu] = useState<GuestMenu | null>(initialMenu);
   const [offers, setOffers] = useState<PreorderOffer[] | null>(null);
   const [outlet, setOutlet] = useState<{ name: string; lat: number; lng: number } | null>(null);
-  const [member, setMember] = useState<{ name: string | null } | null | undefined>(undefined); // undefined: not known yet
+  const [member, setMember] = useState<{ name: string | null; phone: string | null } | null | undefined>(undefined); // undefined: not known yet
   const [sheetItem, setSheetItem] = useState<MenuItem | null>(null);
   const [more, setMore] = useState<MenuItem | null>(null); // a dish's full description
   const [date, setDate] = useState<string | null>(null);
@@ -66,8 +66,13 @@ export default function Preorder({ outletId, offerId, initialMenu }: { outletId:
       .select("full_name, phone")
       .maybeSingle()
       .then(({ data }) => {
-        setMember(data ? { name: data.full_name?.trim() || null } : null);
-        if (data) setDs((d) => ({ ...d, name: data.full_name?.trim() || d.name, phone: d.phone || data.phone || "" }));
+        const name = data?.full_name?.trim() || null;
+        const phone = data?.phone?.trim() || null;
+        setMember(data ? { name, phone } : null);
+        if (data) {
+          setDs((d) => ({ ...d, name: name || d.name, phone: d.phone || phone || "" }));
+          setContact((c) => ({ ...c, name: name || c.name, phone: phone || c.phone }));
+        }
       });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once
   }, [supabase, outletId]);
@@ -455,7 +460,7 @@ function Checkout({
   menu: GuestMenu;
   outletId: string;
   outlet: { name: string; lat: number; lng: number } | null;
-  member: { name: string | null } | null | undefined;
+  member: { name: string | null; phone: string | null } | null | undefined;
   date: string;
   win: string;
   ds: DeliveryState;
@@ -496,7 +501,7 @@ function Checkout({
       if (ds.lat == null || ds.lng == null) return setError("Choose your delivery address.");
       if (ds.error) return setError(ds.error);
       if (!ds.name.trim() || !phoneOk(ds.phone)) return setError("Add a name and phone number for the rider.");
-    } else if (guest && !phoneOk(contact.phone)) return setError("Add your phone number to pay.");
+    } else if (!contact.name.trim() || !phoneOk(contact.phone)) return setError("Add your name and phone number for pickup.");
     setPlacing(true);
     setError(null);
     const payPhone = delivering ? ds.phone : contact.phone;
@@ -506,8 +511,9 @@ function Checkout({
       p_payload: {
         request_id: requestId.current,
         outlet_id: outletId,
-        customer_name: member?.name ?? (payName.trim() || undefined),
-        ...(guest && phoneOk(payPhone) && { customer_phone: payPhone.replace(/\D/g, ""), customer_email: contact.email.trim() || undefined }),
+        customer_name: payName.trim() || member?.name || undefined,
+        ...(phoneOk(payPhone) && { customer_phone: payPhone.replace(/\D/g, "") }),
+        ...(guest && { customer_email: contact.email.trim() || undefined }),
         note: note.trim() || undefined,
         pay_now: true,
         src: sessionStorage.getItem("bw_src") || undefined,
@@ -534,6 +540,12 @@ function Checkout({
     requestId.current = null;
     const c = guest && phoneOk(payPhone) ? { mobile: payPhone.trim(), name: payName.trim() || undefined, email: contact.email.trim() || undefined } : null;
     if (c) saveContact(c);
+    // Signed in without a name or phone on the account: keep the ones just typed, so the restaurant sees them too.
+    if (member && (!member.name || !member.phone)) {
+      const { data: u } = await supabase.auth.getUser();
+      const fill = { ...(!member.name && { full_name: payName.trim() }), ...(!member.phone && { phone: payPhone.trim() }) };
+      if (u.user) await supabase.from("members").update(fill).eq("id", u.user.id);
+    }
     saveClaimToken(data.id, data.claim_token, `/order/p/${outletId}`);
     // Leaving for the status page or the bank: emptying the cart mustn't close this screen (that goes back in history).
     leaving.current = true;
@@ -654,12 +666,12 @@ function Checkout({
                 priced={false}
               />
             )}
-            {!delivering && guest && (
+            {!delivering && (
               <div className="space-y-2">
                 <h2 className="text-lg font-bold text-ink-900">Your details</h2>
-                <input value={contact.phone} onChange={(e) => setContact((c) => ({ ...c, phone: e.target.value }))} type="tel" inputMode="tel" autoComplete="tel" required placeholder="Phone number" aria-label="Phone number (required to pay)" className={input} />
-                <input value={contact.name} onChange={(e) => setContact((c) => ({ ...c, name: e.target.value }))} maxLength={60} autoComplete="name" placeholder="Name (optional)" aria-label="Name (optional)" className={input} />
-                <input value={contact.email} onChange={(e) => setContact((c) => ({ ...c, email: e.target.value }))} type="email" autoComplete="email" placeholder="Email (optional)" aria-label="Email (optional)" className={input} />
+                <input value={contact.name} onChange={(e) => setContact((c) => ({ ...c, name: e.target.value }))} maxLength={60} autoComplete="name" required placeholder="Name" aria-label="Name" className={input} />
+                <input value={contact.phone} onChange={(e) => setContact((c) => ({ ...c, phone: e.target.value }))} type="tel" inputMode="tel" autoComplete="tel" required placeholder="Phone number" aria-label="Phone number" className={input} />
+                {guest && <input value={contact.email} onChange={(e) => setContact((c) => ({ ...c, email: e.target.value }))} type="email" autoComplete="email" placeholder="Email (optional)" aria-label="Email (optional)" className={input} />}
               </div>
             )}
           </section>
