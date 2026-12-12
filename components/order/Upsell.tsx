@@ -4,8 +4,6 @@ import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
 import type { MenuItem } from "@/lib/order-types";
 import ItemMark from "./ItemMark";
-import ChartRows from "./ChartRows";
-import { VegMark } from "./Veg";
 import Price from "./Price";
 import { useCart } from "./cart-context";
 
@@ -46,78 +44,6 @@ function Thumb({ item, className }: { item: MenuItem; className: string }) {
 const dealPrice = (item: MenuItem, currency: string, className: string, tag = false) => (
   <Price price={item.price} regular={item.regularPrice} currency={currency} tag={tag} className={className} />
 );
-
-// "Popular here": a swipeable row at the top of the menu.
-export function PopularRow({ items: ranked, currency, onPick, onOpen }: { items: MenuItem[]; currency: string; onPick: (i: MenuItem) => void; onOpen: (i: MenuItem) => void }) {
-  if (ranked.length < 3) return null;
-  // Top three of each menu group (Mamak, Beverage…); groups ordered by their best seller, rank counted inside the group.
-  const seen: Record<string, number> = {};
-  const top = ranked.filter((i) => (seen[i.category] = (seen[i.category] ?? 0) + 1) <= 3 && Object.keys(seen).length <= 6); // six groups at most
-  const items = [...new Set(top.map((i) => i.category))].flatMap((c) => top.filter((i) => i.category === c)); // a group's dishes side by side
-  const rank = (i: MenuItem) => items.filter((o) => o.category === i.category).indexOf(i) + 1; // only the chart uses numbers
-  const groups = [...new Set(items.map((i) => i.category))].map((c) => [c, items.filter((i) => i.category === c)] as const);
-  // Card opens the dish, + adds one (same as the menu cards).
-  const open = (item: MenuItem) => (
-    <button type="button" onClick={() => onOpen(item)} aria-label={item.name} className="open pointer-events-auto absolute inset-0 rounded-2xl" />
-  );
-  const plus = (item: MenuItem, className: string) => (
-    <button
-      type="button"
-      onClick={() => onPick(item)}
-      aria-label={`Add ${item.name}`}
-      className={`pointer-events-auto z-10 flex h-11 w-11 items-center justify-center transition active:scale-90 ${className}`}
-    >
-      <span aria-hidden="true" className="flex h-8 w-8 items-center justify-center rounded-full bg-brand-600 text-lg font-bold text-on shadow-md">
-        +
-      </span>
-    </button>
-  );
-  const photos = items.filter((i) => i.imageUrl).length * 2 >= items.length;
-  const byId = new Map(items.map((i) => [i.id, i]));
-  return (
-    <section>
-      <h2 className="px-1 text-xl text-ink-900">Popular here</h2>
-      <p className="mb-3 px-1 text-[13px] text-ink-600">Most ordered by customers here, by menu group</p>
-      {!photos ? (
-        // Without most photos a big letter square says nothing: a ranked chart instead.
-        <ChartRows
-          bleed="-mx-5 px-5 scroll-px-5"
-          rows={items.map((item) => ({ id: item.id, name: item.name, veg: item.vegetarian, image: item.imageUrl, group: item.category, lead: String(rank(item)), price: dealPrice(item, currency, "") }))}
-          onOpen={(id) => onOpen(byId.get(id)!)}
-          onAdd={(id) => onPick(byId.get(id)!)}
-        />
-      ) : (
-        // One block per menu group, named above its dishes; the best seller of each says so in words.
-        <div className="-mx-5 flex snap-x scroll-px-5 gap-6 overflow-x-auto px-5 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-          {groups.map(([group, list]) => (
-            <div key={group} role="group" aria-label={group} className="shrink-0 snap-start">
-              <h3 className="mb-2 truncate px-0.5 text-[13px] font-bold uppercase tracking-wide text-ink-600">{group}</h3>
-              <div className="flex gap-3">
-                {list.map((item, n) => (
-                  <div key={item.id} className="pointer-events-none relative w-36 shrink-0 text-left transition has-[.open:active]:scale-[0.97]">
-                    {open(item)}
-                    <span className="relative block">
-                      <Thumb item={item} className="aspect-square w-full rounded-2xl" />
-                      {n === 0 && (
-                        <span className="absolute left-2 top-2 rounded-full bg-white px-2.5 py-1 text-xs font-bold text-ink-800 shadow-sm">Best seller</span>
-                      )}
-                      {plus(item, "absolute bottom-0.5 right-0.5")}
-                    </span>
-                    <span className="mt-2 line-clamp-2 block min-h-[2.5rem] text-sm font-bold leading-snug text-ink-900">
-                      {item.vegetarian && <VegMark className="mr-1" />}
-                      {item.name}
-                    </span>
-                    {dealPrice(item, currency, "text-xs font-semibold text-ink-500", true)}
-                  </div>
-                ))}
-              </div>
-            </div>
-          ))}
-        </div>
-      )}
-    </section>
-  );
-}
 
 // After adding a dish: "Goes well with …", one tap to add. Sits above the cart bar.
 export function PairNudge({

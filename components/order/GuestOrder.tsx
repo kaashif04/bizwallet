@@ -30,7 +30,7 @@ import ViewCartBar from "./ViewCartBar";
 import { VegToggle, useVegOnly } from "./Veg";
 import OrderAgain from "./OrderAgain";
 import { rebuild, type PastOrder } from "@/lib/reorder";
-import { CartUpsell, PairNudge, PopularRow, goesWith, type Suggestions } from "./Upsell";
+import { CartUpsell, PairNudge, goesWith, type Suggestions } from "./Upsell";
 import DealsRow from "./DealsRow";
 import { Was } from "./Price";
 import PreorderCard from "./PreorderCard";
@@ -293,6 +293,17 @@ export default function GuestOrder(
   const popular = (suggestions?.popular ?? [])
     .map((id) => byId.get(id))
     .filter((i): i is MenuItem => !!i && i.isAvailable !== false && (!veg || !!i.vegetarian));
+  // Best sellers are marked on the dishes themselves: first in a menu group "Best seller", the next two "Popular".
+  // Groups of three dishes or fewer aren't marked (everything would carry a tag).
+  const sizes = new Map<string, number>();
+  shown.forEach((i) => sizes.set(i.category, (sizes.get(i.category) ?? 0) + 1));
+  const seenIn = new Map<string, number>();
+  const popularTag = new Map<string, string>();
+  for (const i of popular) {
+    const n = (seenIn.get(i.category) ?? 0) + 1;
+    seenIn.set(i.category, n);
+    if (n <= 3 && (sizes.get(i.category) ?? 0) > 3) popularTag.set(i.id, n === 1 ? "Best seller" : "Popular");
+  }
   const addSuggested = (item: MenuItem) => {
     if (item.isAvailable === false) return; // sold out
     setNudge(null);
@@ -337,6 +348,7 @@ export default function GuestOrder(
         logoUrl={logoUrl}
         account={account}
         items={shown}
+        popularTag={popularTag}
         currency={CURRENCY}
         optionText={(i) => (groupsByItem[i.id] ?? []).flatMap((g) => g.options.map((o) => o.label)).join(" ")}
         onItemClick={addSuggested} // the +: no choices goes straight into the cart
@@ -353,7 +365,7 @@ export default function GuestOrder(
           )
         }
         intro={
-          (preorders.length > 0 || onMenu.length > 0 || banners.length > 0 || popular.length >= 3) && (
+          (preorders.length > 0 || onMenu.length > 0 || banners.length > 0) && (
             <>
               {preorders.map((o, i) => (
                 <PreorderCard key={o.id} offer={o} outletId={menu.outlet.id} first={i === 0} />
@@ -367,7 +379,6 @@ export default function GuestOrder(
                 onCategory={(id) => jumpToCategory(shown, id)}
               />
               <BannerCarousel banners={banners} branches={[]} pickupOpen={false} outletId={menu.outlet.id} browseOnly />
-              <PopularRow items={popular} currency={CURRENCY} onPick={addSuggested} onOpen={setSheetItem} />
             </>
           )
         }

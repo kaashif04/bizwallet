@@ -24,8 +24,10 @@ export default function MenuView({
   filter,
   homeHref,
   optionText,
+  popularTag,
 }: {
   homeHref?: string;
+  popularTag?: Map<string, string>; // dish id -> "Best seller" / "Popular"
   optionText?: (item: MenuItem) => string; // its choices (Iced, Kurang manis), so "teh ais" finds Teh Tarik
   title: string;
   subtitle: string;
@@ -134,7 +136,7 @@ export default function MenuView({
           {found.length > 0 && (
             <div className="divide-y divide-ink-100 overflow-hidden rounded-3xl bg-white shadow-sm">
               {found.map((item) => (
-                <MenuItemCard key={item.id} item={item} row currency={currency} onAdd={() => onItemClick(item)} onOpen={() => onItemOpen(item)} />
+                <MenuItemCard key={item.id} item={item} row tag={popularTag?.get(item.id)} currency={currency} onAdd={() => onItemClick(item)} onOpen={() => onItemOpen(item)} />
               ))}
             </div>
           )}
@@ -165,7 +167,7 @@ export default function MenuView({
               return (
                 <div className={cards ? "grid grid-cols-2 gap-3" : "divide-y divide-ink-100 overflow-hidden rounded-3xl bg-white shadow-sm"}>
                   {list.map((item, i) => (
-                    <MenuItemCard key={item.id} item={item} row={!cards} currency={currency} onAdd={() => onItemClick(item)} onOpen={() => onItemOpen(item)} />
+                    <MenuItemCard key={item.id} item={item} row={!cards} tag={popularTag?.get(item.id)} currency={currency} onAdd={() => onItemClick(item)} onOpen={() => onItemOpen(item)} />
                   ))}
                 </div>
               );
@@ -196,12 +198,14 @@ function GroupBanner({ name }: { name: string }) {
 function MenuItemCard({
   item,
   row,
+  tag,
   currency,
   onAdd,
   onOpen,
 }: {
   item: MenuItem;
   row: boolean;
+  tag?: string;
   currency: string;
   onAdd: () => void;
   onOpen: () => void;
@@ -258,6 +262,10 @@ function MenuItemCard({
   const pct = item.regularPrice && item.regularPrice > item.price ? Math.round((1 - item.price / item.regularPrice) * 100) : 0;
   const ribbon = !row && !!item.imageUrl && pct > 0;
   const price = <Price price={item.price} regular={item.regularPrice} members={item.membersPrice} currency={currency} tag={!ribbon} className="text-[15px] font-bold text-slate-900" />;
+  // "Best seller" / "Popular": a word above the name, so it reads the same with or without a photo.
+  const seller = tag && !soldOut && (
+    <span className="mb-1 inline-block rounded-full bg-amber-100 px-2 py-0.5 text-xs font-bold text-amber-800">{tag}</span>
+  );
   const hint = item.freeHint && (
     <span className="mt-1 inline-block rounded-full bg-mint-100 px-2 py-0.5 text-2xs font-semibold text-mint-700">{item.freeHint}</span>
   );
@@ -274,6 +282,7 @@ function MenuItemCard({
           <img src={item.imageUrl} alt="" loading="lazy" decoding="async" className={`h-16 w-16 shrink-0 rounded-2xl bg-slate-100 object-cover ${soldOut ? "opacity-50 grayscale" : ""}`} />
         )}
         <span className={`min-w-0 flex-1 ${soldOut ? "opacity-50" : ""}`}>
+          {seller}
           <span className="block text-[15px] font-bold leading-snug text-slate-900">
             {item.vegetarian && <VegMark className="mr-1.5" />}
             {item.name}
@@ -306,6 +315,7 @@ function MenuItemCard({
         <ItemMark name={item.name} className="aspect-[4/3] w-full rounded-2xl text-4xl" />
       )}
       <span className={`mt-2.5 block min-w-0 flex-1 px-1 ${soldOut ? "opacity-50" : ""}`}>
+        {seller}
         <span className="line-clamp-2 block text-[15px] font-bold leading-snug text-slate-900">
           {item.vegetarian && <VegMark className="mr-1.5" />}
           {item.name}
