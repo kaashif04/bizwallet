@@ -7,7 +7,7 @@ export type PreorderItem = {
   description: string | null;
   image_url: string | null;
   available: boolean;
-  list_price: number; // never shown struck out (BizPos asked)
+  list_price: number; // the normal price, shown struck out
   price: number; // everyone's price
   member_price: number; // a signed-in member's price
 };
@@ -94,6 +94,11 @@ export const offerImage = (o: PreorderOffer) => o.banner_url || o.items.find((i)
 // "sets" when every dish is a set, else "items".
 export const unit = (o: PreorderOffer) => (o.items.every((i) => /\bset\b/i.test(i.name)) ? "set" : "item");
 
+// "Save 15%": what's saved off list_price at the price shown, rounded down to a whole percent.
+// Offer prices are rounded to the nearest 10 sen (123.75 less 15% = 105.1875, sold at 105.20),
+// so up to 5 sen of that rounding is allowed for: else 15% off would read "Save 14%".
+export const savePct = (list: number, shown: number) => (list > shown ? Math.floor(((list - shown + 0.05) / list) * 100) : 0);
+
 // Straight-line km, for the "x km" hint (the database decides with its own check).
 export function km(a: { lat: number; lng: number }, b: { lat: number; lng: number }): number {
   const r = (d: number) => (d * Math.PI) / 180;
@@ -121,5 +126,10 @@ if (typeof process !== "undefined" && process.argv[1]?.endsWith("preorder.ts")) 
   eq(splitPax("Value Set 1 (2-3 pax)").name, "Value Set 1");
   eq(splitPax("Nasi Lemak").pax, null);
   eq(Math.round(km({ lat: 3.140958, lng: 101.629855 }, { lat: 3.140958, lng: 101.674855 }) * 10) / 10, 5);
+  eq(savePct(123.75, 105.2), 15);
+  eq(savePct(123.75, 99), 20);
+  eq(savePct(100, 85.5), 14);
+  eq(savePct(100, 100), 0);
+  eq(savePct(100, 120), 0);
   console.log("preorder ok");
 }

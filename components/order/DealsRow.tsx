@@ -5,6 +5,7 @@ import { currencySymbol } from "@/lib/format";
 import { dealBadge, dealTitle, type Deal } from "@/lib/deals";
 import { endsLabel } from "@/lib/hours";
 import { SectionTitle } from "@/components/customer/ui";
+import { Was } from "./Price";
 
 const money = (n: number) => `${currencySymbol("MYR")}${Number(n).toFixed(2)}`;
 
@@ -70,10 +71,7 @@ export default function DealsRow({
                   </span>
                   {/* "From RM24.40" plus a struck price doesn't fit a card; the badge already says the saving. */}
                   {(dish || d.items.length === 1) && (
-                    <s className="text-xs text-ink-500">
-                      <span className="sr-only">was </span>
-                      {money(shown.regular_price)}
-                    </s>
+                    <Was>{money(shown.regular_price)}</Was>
                   )}
                 </span>
                 <Ends at={d.ends_at} />

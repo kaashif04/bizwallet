@@ -27,11 +27,10 @@ export default function Price({
       </span>
       {deal && (
         <>
-          <s className="text-[0.85em] font-medium text-ink-400">
-            <span className="sr-only">was </span>
+          <Was>
             {sym}
             {regular.toFixed(2)}
-          </s>
+          </Was>
           {tag && (
             <span className="self-center whitespace-nowrap rounded-full bg-brand-600 px-2 py-0.5 text-2xs font-bold text-on">
               Save {sym}
@@ -47,5 +46,16 @@ export default function Price({
         </span>
       )}
     </span>
+  );
+}
+
+// A struck "was" price, the same everywhere: at least 13px, ink-500 (5.6:1 on cards, 5.8:1 in
+// dark mode), read out as "was RM 123.75". `color` swaps the grey, e.g. light text on a photo.
+export function Was({ children, color = "text-ink-500", className = "" }: { children: React.ReactNode; color?: string; className?: string }) {
+  return (
+    <s className={`whitespace-nowrap text-[length:max(13px,0.85em)] font-medium ${color} ${className}`}>
+      <span className="sr-only">was </span>
+      {children}
+    </s>
   );
 }

@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { cutoffRule, dayLabel, deliveryLine, offerImage, rm, type PreorderOffer } from "@/lib/preorder";
+import { cutoffRule, dayLabel, deliveryLine, offerImage, rm, savePct, type PreorderItem, type PreorderOffer } from "@/lib/preorder";
+import { Was } from "./Price";
 
 // A pre-order offer on the store page and the order page, the way delivery apps show a deal:
 // one picture with the offer on its calm left side, one price, one button.
@@ -13,24 +14,16 @@ export default function PreorderCard({ offer, outletId, first = true }: { offer:
   const days = offer.days.map((d) => dayLabel(d.date).replace(/ /g, "\u00a0")); // keep "Sat 2 Jan" on one line
   return (
     <div data-preorder-card className="fade-up overflow-hidden rounded-[1.25rem] bg-white">
-      <OfferPicture src={offerImage(offer)} eager={first} className="aspect-video min-h-[12.5rem]">
-        <div className="absolute inset-y-0 left-0 flex w-[72%] flex-col justify-end p-5">
-          {offer.label && <p className="text-[13px] font-semibold text-on/85">{offer.label}</p>}
-          <h3 className="mt-0.5 text-[1.375rem] font-bold leading-tight tracking-[-0.02em] text-on">{offer.name}</h3>
-          <p className="mt-1 line-clamp-2 text-[13px] font-medium text-on/90">
+      <OfferPicture src={offerImage(offer)} eager={first} className="flex min-h-[12.5rem] flex-col">
+        {/* Words on the calm left 72%; the price and its pills may run wider. 16:9, taller only
+            when the words need it (a narrow phone): the box grows rather than cutting them. */}
+        <div className="relative flex aspect-video w-full flex-1 flex-col justify-end p-5">
+          {offer.label && <p className="max-w-[72%] text-[13px] font-semibold text-on/85">{offer.label}</p>}
+          <h3 className="mt-0.5 max-w-[72%] text-[1.375rem] font-bold leading-tight tracking-[-0.02em] text-on">{offer.name}</h3>
+          <p className="mt-1 line-clamp-2 max-w-[72%] text-[13px] font-medium text-on/90">
             {days.length > 3 ? `${days.slice(0, 3).join("\u00a0· ")} +${days.length - 3} more` : days.join("\u00a0· ")}
           </p>
-          {cheapest && (
-            <>
-              <p className="mt-3 text-[1.625rem] font-bold leading-none tabular-nums text-on">
-                {from}
-                {rm(offer.is_member ? cheapest.member_price : cheapest.price)}
-              </p>
-              {(memberDeal || offer.is_member) && (
-                <p className="mt-1.5 text-[13px] text-on/90">{offer.is_member ? "Your member price" : `${rm(cheapest.member_price)} when you sign in`}</p>
-              )}
-            </>
-          )}
+          {cheapest && <OfferPrice item={cheapest} member={offer.is_member} from={from} size="text-[1.625rem]" onPhoto className="mt-3" />}
         </div>
       </OfferPicture>
       <div className="p-5 pt-4">
@@ -54,6 +47,33 @@ export default function PreorderCard({ offer, outletId, first = true }: { offer:
   );
 }
 
+// An offer price the way delivery apps show a deal: the price you pay big, the normal price
+// struck out beside it, then "Save 15%" and the member pill ("RM 99.00 for members" signed
+// out, "Member price" signed in). `onPhoto`: light text for the card's picture.
+export function OfferPrice({ item, member, from = "", size, onPhoto = false, className = "" }: { item: PreorderItem; member: boolean; from?: string; size: string; onPhoto?: boolean; className?: string }) {
+  const shown = member ? item.member_price : item.price;
+  const pct = savePct(Number(item.list_price), shown);
+  return (
+    <div className={className}>
+      <p className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
+        <span className={`${size} font-bold leading-none tabular-nums ${onPhoto ? "text-on" : "text-ink-900"}`}>
+          {from}
+          {rm(shown)}
+        </span>
+        {pct > 0 && <Was color={onPhoto ? "text-on/80" : "text-ink-500"}>{rm(Number(item.list_price))}</Was>}
+      </p>
+      <p className="flex flex-wrap gap-1.5 empty:hidden">
+        {pct > 0 && <span className="mt-1.5 whitespace-nowrap rounded-full bg-mint-100 px-2.5 py-0.5 text-[13px] font-bold text-mint-700">Save {pct}%</span>}
+        {member ? <MemberPill>Member price</MemberPill> : item.member_price < item.price && <MemberPill>{rm(item.member_price)} for members</MemberPill>}
+      </p>
+    </div>
+  );
+}
+
+function MemberPill({ children }: { children: React.ReactNode }) {
+  return <span className="mt-1.5 whitespace-nowrap rounded-full bg-amber-100 px-2.5 py-0.5 text-[13px] font-semibold text-amber-800">{children}</span>;
+}
+
 // The offer's banner (a wide food photo with calm space on the left), else its first dish
 // photo, under a scrim over the left and bottom so white text on it reads (4.5:1); no photo at
 // all: the brand gradient with a dish drawn on it, so it still looks finished. The box has its
@@ -73,7 +93,7 @@ export function OfferPicture({
   children?: React.ReactNode;
 }) {
   return (
-    <div className={`relative overflow-hidden ${src ? "bg-[#1f2a24]" : "bg-marple-card"} ${className}`}>
+    <div className={`relative w-full overflow-hidden ${src ? "bg-[#1f2a24]" : "bg-marple-card"} ${className}`}>
       {src ? (
         // eslint-disable-next-line @next/next/no-img-element
         <img

@@ -32,6 +32,7 @@ import OrderAgain from "./OrderAgain";
 import { rebuild, type PastOrder } from "@/lib/reorder";
 import { CartUpsell, PairNudge, PopularRow, goesWith, type Suggestions } from "./Upsell";
 import DealsRow from "./DealsRow";
+import { Was } from "./Price";
 import PreorderCard from "./PreorderCard";
 import type { PreorderOffer } from "@/lib/preorder";
 import type { Deal } from "@/lib/deals";
@@ -814,18 +815,17 @@ function CartReview({
                 )}
                 {cart.lineTotal(l.lineId) === 0 && l.unitPrice > 0 ? (
                   <p className="mt-1 text-sm font-bold text-mint-700">
-                    Free <span className="font-normal text-slate-400 line-through">{sym}{(l.unitPrice * l.quantity).toFixed(2)}</span>
+                    Free <Was>{sym}{(l.unitPrice * l.quantity).toFixed(2)}</Was>
                   </p>
                 ) : (
                   <p className="mt-1 text-sm tabular-nums text-slate-700">
                     {sym}
                     {cart.lineTotal(l.lineId).toFixed(2)}
                     {(l.item.regularPrice ?? 0) > l.item.price && (
-                      <s className="ml-1.5 text-xs text-ink-400">
-                        <span className="sr-only">was </span>
+                      <Was className="ml-1.5">
                         {sym}
                         {(cart.lineTotal(l.lineId) + (l.item.regularPrice! - l.item.price) * l.quantity).toFixed(2)}
-                      </s>
+                      </Was>
                     )}
                   </p>
                 )}

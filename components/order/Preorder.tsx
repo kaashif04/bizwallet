@@ -12,7 +12,8 @@ import { useCart } from "./cart-context";
 import AddToCartSheet from "./AddToCartSheet";
 import DeliveryAddress, { emptyDelivery, type DeliveryState } from "./DeliveryAddress";
 import MenuSkeleton from "./MenuSkeleton";
-import { OfferPicture } from "./PreorderCard";
+import { OfferPicture, OfferPrice } from "./PreorderCard";
+import { Was } from "./Price";
 import { useSheet } from "./useSheet";
 import SheetGrip, { sheetDrag } from "./SheetGrip";
 
@@ -88,7 +89,7 @@ export default function Preorder({ outletId, offerId, initialMenu }: { outletId:
         description: oi.description,
         imageUrl: oi.image_url ?? base?.imageUrl ?? null,
         price: offer.is_member ? oi.member_price : oi.price,
-        regularPrice: null, // no struck-out "was" price
+        regularPrice: oi.list_price > (offer.is_member ? oi.member_price : oi.price) ? Number(oi.list_price) : null, // struck out in checkout
         membersPrice: null,
         combos: undefined,
         isAvailable: oi.available && base?.isAvailable !== false,
@@ -313,23 +314,17 @@ export default function Preorder({ outletId, offerId, initialMenu }: { outletId:
                             </>
                           )}
                         </div>
-                        <div className="mt-4 flex items-end justify-between gap-3">
-                          <div className="min-w-0">
-                            <p className="text-[1.375rem] font-bold leading-none tabular-nums text-ink-900">{rm(item.price)}</p>
-                            {offer.is_member ? (
-                              <MemberPill>Member price</MemberPill>
-                            ) : oi.member_price < oi.price ? (
-                              <MemberPill>{rm(oi.member_price)} for members</MemberPill>
-                            ) : null}
-                          </div>
+                        {/* Price and pills beside the button; on a narrow phone the button goes under them. */}
+                        <div className="mt-4 flex flex-wrap items-end justify-between gap-3">
+                          <OfferPrice item={oi} member={offer.is_member} size="text-[1.375rem]" className="min-w-[9.5rem] flex-1" />
                           {off ? (
-                            <span className="flex min-h-11 items-center rounded-full bg-ink-100 px-4 text-[15px] font-semibold text-ink-500">Sold out</span>
+                            <span className="ml-auto flex min-h-11 items-center rounded-full bg-ink-100 px-4 text-[15px] font-semibold text-ink-500">Sold out</span>
                           ) : n === 0 ? (
-                            <button type="button" onClick={() => add(item)} aria-label={`Add ${item.name}`} className={`min-h-11 min-w-[5.5rem] rounded-full bg-brand-600 px-5 text-base font-bold text-on ${press}`}>
+                            <button type="button" onClick={() => add(item)} aria-label={`Add ${item.name}`} className={`ml-auto min-h-11 min-w-[5.5rem] rounded-full bg-brand-600 px-5 text-base font-bold text-on ${press}`}>
                               Add
                             </button>
                           ) : (
-                            <div className="flex items-center gap-1 rounded-full bg-ink-100 p-1">
+                            <div className="ml-auto flex items-center gap-1 rounded-full bg-ink-100 p-1">
                               <button type="button" onClick={() => less(item.id)} aria-label={`One less ${item.name}`} className={`flex h-11 w-11 items-center justify-center rounded-full bg-white text-xl font-bold text-ink-900 ${press}`}>
                                 −
                               </button>
@@ -407,10 +402,6 @@ function Step({ n, children }: { n: number; children: React.ReactNode }) {
       {children}
     </h2>
   );
-}
-
-function MemberPill({ children }: { children: React.ReactNode }) {
-  return <span className="mt-1.5 inline-block rounded-full bg-amber-100 px-2.5 py-0.5 text-[13px] font-semibold text-amber-800">{children}</span>;
 }
 
 // A dish's full description.
@@ -598,7 +589,10 @@ function Checkout({
                   <div className="min-w-0 flex-1">
                     <p className="text-base font-bold text-ink-900">{l.item.name}</p>
                     {l.selections.length > 0 && <p className="mt-0.5 text-[13px] text-ink-500">{pickSummary(l.selections)}</p>}
-                    <p className="mt-1 text-[15px] tabular-nums text-ink-700">{rm(cart.lineTotal(l.lineId))}</p>
+                    <p className="mt-1 text-[15px] tabular-nums text-ink-700">
+                      {rm(cart.lineTotal(l.lineId))}
+                      {(l.item.regularPrice ?? 0) > l.item.price && <Was className="ml-1.5">{rm(cart.lineTotal(l.lineId) + (l.item.regularPrice! - l.item.price) * l.quantity)}</Was>}
+                    </p>
                   </div>
                   <div className="flex items-center gap-1 rounded-full bg-ink-100 p-1">
                     <button type="button" onClick={() => cart.dec(l.lineId)} aria-label={`One less ${l.item.name}`} className={`flex h-11 w-11 items-center justify-center rounded-full bg-white text-xl font-bold text-ink-900 ${press}`}>
@@ -621,7 +615,10 @@ function Checkout({
               )}
               <p className="flex items-baseline justify-between">
                 <span>Total</span>
-                <span className="text-[1.375rem] font-bold tabular-nums text-ink-900">{rm(total)}</span>
+                <span className="flex items-baseline gap-2">
+                  {cart.saved > 0 && <Was>{rm(cart.totalPrice + cart.saved + fee)}</Was>}
+                  <span className="text-[1.375rem] font-bold tabular-nums text-ink-900">{rm(total)}</span>
+                </span>
               </p>
               {menu.tax.sst_enabled && <p className="text-[13px] text-ink-500">SST is added at payment.</p>}
             </div>
