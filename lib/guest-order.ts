@@ -89,6 +89,8 @@ export type TableBill =
       held: number; // someone is at the payment page right now
       my_due: number; // what "Pay my order" costs now (0 = nothing of mine unpaid)
       can_pay_all: boolean; // nobody has paid any part yet
+      online_pay_min?: number | null; // online payment needs this much food (before service charge); null = no minimum
+      my_food?: number; // food subtotal of my unpaid dishes (0 signed out)
       kitchen_marks_ready?: boolean;
       // parent_id: this line is a part of another line (a set's dishes, or made at another counter); the POS nests it.
       items: { id: string; name: string; quantity: number; line_total: number; options: string | null; paid: boolean; parent_id?: string | null; who?: string; mine?: boolean }[];

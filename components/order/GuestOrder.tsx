@@ -43,6 +43,7 @@ const CURRENCY = "MYR";
 export default function GuestOrder(
   props: ({ token: string; outletId?: never } | { outletId: string; token?: never }) & {
     onlinePay?: boolean; // FPX is set up (Billplz); wallet credit works regardless
+    billPay?: boolean; // table: the bill page takes online payments (BILL_SPLIT)
     initialMenu?: GuestMenu | null; // fetched by the server page, so the menu shows without a second round trip
     // Closed or past last orders: why ("Closed · opens 10am"), when it opens, and (pickup) if it takes orders for later.
     closed?: { text: string; opens: string | null; ahead: boolean } | null;
@@ -431,6 +432,7 @@ export default function GuestOrder(
             menu={menu}
             token={props.token}
             onlinePay={props.onlinePay ?? true}
+            billPay={!!props.billPay}
             delivery={delivery}
             closed={props.closed ?? null}
             prepMinutes={props.prepMinutes ?? null}
@@ -457,6 +459,7 @@ function CartReview({
   menu,
   token,
   onlinePay,
+  billPay,
   delivery,
   closed,
   prepMinutes,
@@ -470,6 +473,7 @@ function CartReview({
   menu: GuestMenu;
   token?: string;
   onlinePay: boolean;
+  billPay: boolean;
   delivery: DeliveryInfo | null;
   closed: { text: string; opens: string | null; ahead: boolean } | null;
   prepMinutes: number | null;
@@ -1124,7 +1128,7 @@ function CartReview({
                 : "Paid before it's made. The kitchen starts once you've paid."
             : payNow
               ? "Pay now and you can leave when you're done eating."
-              : `${belowPayMin ? `Orders under ${sym}${payMin.toFixed(2)} are paid at the counter. ` : ""}Pay at the counter when you're done. Have a promo or voucher code? Give it to staff when you pay.`}
+              : `${belowPayMin ? `Orders under ${sym}${payMin.toFixed(2)} are paid at the counter. ${billPay ? `Once your orders here reach ${sym}${Number.isInteger(payMin) ? payMin : payMin.toFixed(2)}, you can pay online from your bill. ` : ""}` : ""}Pay at the counter when you're done. Have a promo or voucher code? Give it to staff when you pay.`}
         </p>
 
         {methods.length > 1 && (

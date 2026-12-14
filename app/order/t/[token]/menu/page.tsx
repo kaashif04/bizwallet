@@ -14,5 +14,5 @@ export default async function TableMenuPage({ params }: { params: { token: strin
   const store = menu && (await loadStore(supabase, menu.outlet.id));
   const status = store && orderingStatus(store);
   const closed = status && !status.open ? { text: status.text, opens: status.opens ?? null, ahead: false } : null;
-  return <GuestOrder token={params.token} onlinePay={billplzEnabled()} initialMenu={menu} closed={closed} />;
+  return <GuestOrder token={params.token} onlinePay={billplzEnabled()} billPay={billplzEnabled() && process.env.BILL_SPLIT === "1"} initialMenu={menu} closed={closed} />;
 }

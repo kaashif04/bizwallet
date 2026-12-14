@@ -61,10 +61,18 @@ export default function TableHome({
   // The table's open bill, whoever ordered it (counter or app).
   const [deals, setDeals] = useKept<Deal[]>(`th:${token}:deals`, []);
   const [billLeft, setBillLeft] = useKept<number | null>(`th:${token}:billLeft`, null);
+  // This phone can pay online now: its own food, or the whole table's, has reached the branch's minimum.
+  const [billPayable, setBillPayable] = useKept<boolean>(`th:${token}:billPayable`, false);
   const loadOrders = useCallback(async () => {
     supabase.rpc("guest_table_bill", { p_token: token }).then(({ data }) => {
       const b = data as TableBill | null;
       setBillLeft(b?.open ? Number(b.remaining) : null);
+      if (b?.open) {
+        const min = b.online_pay_min ?? null;
+        const mine = b.my_due > 0 && (min === null || Number(b.my_food ?? 0) >= min);
+        const all = b.can_pay_all && (min === null || b.subtotal >= min);
+        setBillPayable(mine || all);
+      } else setBillPayable(false);
     });
     const mine = tableOrders(token);
     const res = await Promise.all(
@@ -273,7 +281,7 @@ export default function TableHome({
               <span className="min-w-0 flex-1">
                 <span className="block text-sm font-bold text-ink-900">{currencySymbol("MYR")}{billLeft.toFixed(2)} left to pay</span>
               </span>
-              <span className="shrink-0 text-sm font-bold text-brand-700">{billSplit ? "Pay ›" : "View ›"}</span>
+              <span className="shrink-0 text-sm font-bold text-brand-700">{billSplit && billPayable ? "Pay online ›" : "View ›"}</span>
             </Link>
           )}
 

@@ -1,12 +1,12 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useKept } from "@/lib/kept";
 import Link from "next/link";
 import { AnimatePresence, motion } from "framer-motion";
 import { createClient } from "@/lib/supabase/client";
 import { currencySymbol } from "@/lib/format";
-import { type BillShare, type TableBill } from "@/lib/guest-order";
+import { tableOrders, type BillShare, type TableBill } from "@/lib/guest-order";
 import { useCart } from "./cart-context";
 
 const sym = currencySymbol("MYR");
@@ -23,6 +23,9 @@ export default function BillSplit({ token, canPay }: { token: string; canPay: bo
   const [error, setError] = useState<string | null>(null);
   const [signedIn, setSignedIn] = useKept<boolean | null>("signedIn", null);
   const [paying, setPaying] = useState(false);
+  // "Pay for everyone" asks first: whose orders this pays for.
+  const [confirmAll, setConfirmAll] = useState(false);
+  const claimed = useRef(false);
   const [arrival, setArrival] = useState<"paid" | "unpaid" | null>(null);
   // Paid after the bill was already settled at the counter: the restaurant refunds it.
   const [refund, setRefund] = useState<string | null>(null);
@@ -74,6 +77,18 @@ export default function BillSplit({ token, canPay }: { token: string; canPay: bo
       document.removeEventListener("visibilitychange", onShow);
     };
   }, [supabase, load, token]);
+
+  // Signed in: every round this phone ordered here (drinks first, food later, maybe before
+  // signing in) becomes this member's, so "Pay my order" covers all of them. One at a time;
+  // an order already claimed just says so, and the rest still go.
+  useEffect(() => {
+    if (signedIn !== true || claimed.current) return;
+    claimed.current = true;
+    (async () => {
+      for (const o of tableOrders(token)) await supabase.rpc("claim_guest_order", { p_id: o.id, p_claim_token: o.claimToken });
+      load();
+    })();
+  }, [signedIn, supabase, token, load]);
 
   if (error || !bill) {
     return (
@@ -130,6 +145,24 @@ export default function BillSplit({ token, canPay }: { token: string; canPay: bo
     (groups.find((g) => g.who === who) ?? groups[groups.push({ who, lines: [] }) - 1]).lines.push(l);
   }
   groups.sort((a, b) => Number(a.who === "Table") - Number(b.who === "Table"));
+  // Online payment starts at the branch's minimum of food (menu prices, before service charge).
+  const min = bill.online_pay_min ?? null;
+  const myFood = Number(bill.my_food ?? 0);
+  const canPayMine = bill.my_due > 0 && (min === null || myFood >= min);
+  const canPayAll = bill.can_pay_all && (min === null || bill.subtotal >= min);
+  // Whose orders "Pay for everyone" covers, by name, with their dishes.
+  const unpaid = lines.filter((l) => !l.item.paid);
+  const people: { who: string; dishes: string[] }[] = [];
+  for (const { item } of unpaid) {
+    const who = item.mine ? "You" : item.who || "Table";
+    (people.find((p) => p.who === who) ?? people[people.push({ who, dishes: [] }) - 1]).dishes.push(`${item.quantity} × ${item.name}`);
+  }
+  people.sort((a, b) => Number(b.who === "You") - Number(a.who === "You"));
+  // "your order and Aisyah's, Guest 4F2A's and the table's orders"
+  const list = (w: string[]) => (w.length > 1 ? `${w.slice(0, -1).join(", ")} and ${w[w.length - 1]}` : w[0] ?? "");
+  const others = people.filter((p) => p.who !== "You").map((p) => (p.who === "Table" ? "the table's" : `${p.who}'s`));
+  const mineToo = people.some((p) => p.who === "You");
+  const whoseText = others.length === 0 ? "your order" : `${mineToo ? "your order and " : ""}${list(others)} orders`;
   const pct = bill.total > 0 ? Math.min(100, ((bill.paid + (bill.paid_at_counter ?? 0)) / bill.total) * 100) : 0;
 
   async function pay(share: BillShare) {
@@ -138,6 +171,7 @@ export default function BillSplit({ token, canPay }: { token: string; canPay: bo
     const { data, error } = await supabase.rpc("wallet_bill_pay_start", { p_token: token, p_share: share });
     if (error) {
       setPaying(false);
+      setConfirmAll(false); // back to the buttons, with the server's reason above them
       setError(error.message);
       return load();
     }
@@ -285,26 +319,61 @@ export default function BillSplit({ token, canPay }: { token: string; canPay: bo
             >
               Sign in to pay your order, or pay at the counter
             </Link>
-          ) : (
-            <>
-              {/* One payment for the whole table leads: one gateway fee instead of one per diner. */}
-              {bill.can_pay_all && (
+          ) : confirmAll ? (
+            <div role="dialog" aria-label="Pay for everyone" className="rounded-3xl bg-white p-4 shadow-lg">
+              <p className="text-base font-bold text-ink-900">You&apos;re paying for {whoseText}</p>
+              <ul className="mt-2 max-h-48 space-y-2 overflow-y-auto text-sm">
+                {people.map((p) => (
+                  <li key={p.who}>
+                    <span className="font-semibold text-ink-800">{p.who === "You" ? "Your order" : p.who}</span>
+                    <span className="block text-ink-500">{p.dishes.join(", ")}</span>
+                  </li>
+                ))}
+              </ul>
+              <div className="mt-3 flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => setConfirmAll(false)}
+                  disabled={paying}
+                  className="h-12 flex-1 rounded-full bg-white text-sm font-semibold text-ink-700 ring-1 ring-inset ring-ink-200 transition active:scale-95 disabled:opacity-50"
+                >
+                  Back
+                </button>
                 <button
                   type="button"
                   onClick={() => pay({ mode: "all" })}
+                  disabled={paying}
+                  className="h-12 flex-[2] rounded-full bg-brand-600 text-sm font-bold text-on transition hover:brightness-95 active:scale-95 disabled:opacity-50"
+                >
+                  {paying ? "Opening payment…" : `Pay ${money(bill.remaining)}`}
+                </button>
+              </div>
+            </div>
+          ) : (
+            <>
+              {/* One payment for the whole table leads: one gateway fee instead of one per diner. */}
+              {canPayAll && (
+                <button
+                  type="button"
+                  onClick={() => setConfirmAll(true)}
                   disabled={paying || signedIn === null}
                   className="h-14 w-full rounded-full bg-brand-600 text-base font-bold text-on shadow-lg transition hover:brightness-95 active:scale-[0.97] disabled:opacity-50"
                 >
                   {paying ? "Opening payment…" : `Pay for everyone · ${money(bill.remaining)}`}
                 </button>
               )}
-              {bill.my_due > 0 && (
+              {bill.my_due > 0 && !canPayMine && min !== null && (
+                <p className="rounded-2xl bg-white px-4 py-3 text-center text-sm font-semibold text-ink-700 shadow-lg">
+                  Add {money(Math.max(0, min - myFood))} more to pay online, or pay at the counter.
+                </p>
+              )}
+              {canPayMine && (
                 <button
                   type="button"
                   onClick={() => pay({ mode: "mine" })}
                   disabled={paying || signedIn === null}
                   className={`h-14 w-full rounded-full text-base font-bold shadow-lg transition active:scale-[0.97] disabled:opacity-50 ${
-                    bill.can_pay_all ? "bg-white text-ink-800 ring-1 ring-inset ring-ink-200" : "bg-brand-600 text-on hover:brightness-95"
+                    canPayAll ? "bg-white text-ink-800 ring-1 ring-inset ring-ink-200" : "bg-brand-600 text-on hover:brightness-95"
                   }`}
                 >
                   {paying ? "Opening payment…" : `Pay my order · ${money(bill.my_due)}`}
