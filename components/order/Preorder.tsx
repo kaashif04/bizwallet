@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { AnimatePresence, MotionConfig, motion, useDragControls } from "framer-motion";
 import { createClient } from "@/lib/supabase/client";
 import { pickSummary, type MenuItem } from "@/lib/order-types";
-import { loadContact, phoneOk, saveClaimToken, saveContact, toMenu, toOrderItem, type GuestMenu, type PickupOutlet } from "@/lib/guest-order";
+import { plain, safeFetch, loadContact, phoneOk, saveClaimToken, saveContact, toMenu, toOrderItem, type GuestMenu, type PickupOutlet } from "@/lib/guest-order";
 import { cutoffLabel, cutoffRule, dayLabel, deliveryLine, mealName, offerImage, rm, shortWindow, splitPax, unit, windowLabel, type PreorderOffer } from "@/lib/preorder";
 import { useCart } from "./cart-context";
 import AddToCartSheet from "./AddToCartSheet";
@@ -535,7 +535,7 @@ function Checkout({
     if (error) {
       setPlacing(false);
       reload(); // a window may have just filled, or the day closed
-      return setError(error.message); // the database's own words ("Only 3 left for that time…")
+      return setError(plain(error.message)); // the database's own words ("Only 3 left for that time…")
     }
     requestId.current = null;
     const c = guest && phoneOk(payPhone) ? { mobile: payPhone.trim(), name: payName.trim() || undefined, email: contact.email.trim() || undefined } : null;
@@ -554,7 +554,7 @@ function Checkout({
       cart.clear();
       return router.replace(`/order/status/${data.id}?placed=1`);
     }
-    const res = await fetch("/api/pay", {
+    const res = await safeFetch("/api/pay", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ order_id: data.id, claim_token: data.claim_token, ...(c ?? {}) }),

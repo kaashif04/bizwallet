@@ -444,3 +444,10 @@ export async function outletLogos(
     ((data ?? []) as { outlet_id: string; logo_url: string }[]).map((r) => [r.outlet_id, r.logo_url])
   );
 }
+
+// Lost signal: browsers say "Failed to fetch" (Chrome), "Load failed" (Safari) or "NetworkError…" (Firefox).
+export const NO_SIGNAL = "No connection. Check your signal and try again.";
+export const plain = (m: string) => (/failed to fetch|load failed|networkerror/i.test(m) ? NO_SIGNAL : m);
+// fetch for our /api routes that never throws: no signal answers 503 { error }, so a busy button comes back.
+export const safeFetch = (url: string, init?: RequestInit) =>
+  fetch(url, init).catch(() => new Response(JSON.stringify({ error: NO_SIGNAL }), { status: 503, headers: { "Content-Type": "application/json" } }));

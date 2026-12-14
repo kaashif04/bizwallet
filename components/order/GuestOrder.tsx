@@ -10,7 +10,7 @@ import { currencySymbol } from "@/lib/format";
 import { pickSummary, type MenuItem } from "@/lib/order-types";
 import type { VariantGroup } from "@/lib/menu-variants";
 import DishNote from "./DishNote";
-import { guestLabel, loadContact, outletLogos, phoneOk, saveClaimToken, saveContact, toMenu, toOrderItem, type Banner, type GuestMenu, type PickupOutlet } from "@/lib/guest-order";
+import { plain, safeFetch, guestLabel, loadContact, outletLogos, phoneOk, saveClaimToken, saveContact, toMenu, toOrderItem, type Banner, type GuestMenu, type PickupOutlet } from "@/lib/guest-order";
 import type { AccountState } from "./AccountChip";
 import { rememberPlace } from "@/lib/place";
 import { storeNames } from "@/lib/places";
@@ -65,6 +65,7 @@ export default function GuestOrder(
   const [preorders, setPreorders] = useState<PreorderOffer[]>([]);
   const [nudge, setNudge] = useState<{ item: MenuItem; after: string } | null>(null);
   const [dropped, setDropped] = useState<string[]>([]); // kept-cart dishes this menu doesn't have (dine-in only, removed)
+  const [soldOut, setSoldOut] = useState<string[]>([]); // cart dishes that sold out since they went in
   const [vegOnly, setVegOnly] = useVegOnly();
   const [lastOrder, setLastOrder] = useKept<PastOrder | null>(k + "lastOrder", null);
   const [delivery, setDelivery] = useKept<DeliveryInfo | null>(k + "delivery", null); // null = this branch doesn't deliver
@@ -198,9 +199,13 @@ export default function GuestOrder(
   const restored = cartLines.length > 0;
   useEffect(() => {
     if (!items.length || !restored) return;
-    const ids = new Set(items.map((i) => i.id));
-    const gone = cartLines.filter((l) => !ids.has(l.item.id)).map((l) => l.item.name);
+    // Same lookup as sync: combos are lines too.
+    const byId = new Map(items.flatMap((i) => [i, ...(i.combos ?? [])]).map((i) => [i.id, i]));
+    const gone = cartLines.filter((l) => !byId.has(l.item.id)).map((l) => l.item.name);
     if (gone.length) setDropped((d) => Array.from(new Set([...d, ...gone])));
+    // Sold out since it went in: say so, rather than the line silently vanishing.
+    const out = cartLines.filter((l) => byId.get(l.item.id)?.isAvailable === false).map((l) => l.item.name);
+    if (out.length) setSoldOut((d) => Array.from(new Set([...d, ...out])));
     sync(items, groupsByItem);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- cartLines is read once per menu/cart restore
   }, [items, groupsByItem, restored, sync]);
@@ -361,8 +366,16 @@ export default function GuestOrder(
         onItemClick={addSuggested} // the +: no choices goes straight into the cart
         onItemOpen={(i) => i.isAvailable !== false && (setNudge(null), setSheetItem(i))}
         filter={
-          (props.closed || lastOrder || hasVeg || dropped.length > 0) && (
+          (props.closed || lastOrder || hasVeg || dropped.length > 0 || soldOut.length > 0) && (
             <>
+              {soldOut.length > 0 && (
+                <div className="flex items-start gap-3 rounded-2xl bg-amber-100 px-4 py-3 text-[15px] text-amber-800" role="status">
+                  <p className="flex-1">
+                    <b>{soldOut.join(", ")}</b> just sold out, so {soldOut.length > 1 ? "they were" : "it was"} taken out of your order.
+                  </p>
+                  <button type="button" onClick={() => setSoldOut([])} aria-label="Dismiss" className="-mr-2 -mt-1 flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-lg font-bold active:bg-amber-100/60">×</button>
+                </div>
+              )}
               {dropped.length > 0 && (
                 <div className="flex items-start gap-3 rounded-2xl bg-amber-100 px-4 py-3 text-[15px] text-amber-800" role="status">
                   <p className="flex-1">
@@ -611,7 +624,7 @@ function CartReview({
     setPromoBusy(false);
     if (error) {
       setPromo(null);
-      return setPromoError(error.message);
+      return setPromoError(plain(error.message));
     }
     setPromo(data as Quote);
     setCodeInput("");
@@ -701,7 +714,7 @@ function CartReview({
       if (pickupAt) setSlotsRefresh((n) => n + 1); // the time may have just filled up
       // The menu changed after this page loaded: the database's own words are "X is not available for pickup. Please remove it or order it dine-in."
       const dineIn = /^(.+) is not available for pickup/.exec(error.message);
-      return setError(dineIn ? `${dineIn[1]} is dine-in only. Take it out of your order, or order it at a table.` : error.message);
+      return setError(dineIn ? `${dineIn[1]} is dine-in only. Take it out of your order, or order it at a table.` : plain(error.message));
     }
     requestId.current = null;
     if (guest && phoneOk(payPhone)) contact();
@@ -710,7 +723,7 @@ function CartReview({
     if (data.status !== "awaiting_payment") return onPlaced(data.id);
 
     // Paying now (pickup always): the kitchen only sees it once paid.
-    const res = await fetch("/api/pay", {
+    const res = await safeFetch("/api/pay", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ order_id: data.id, claim_token: data.claim_token, ...(guest && contact()) }),

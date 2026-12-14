@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
-import { saveClaimToken } from "@/lib/guest-order";
+import { safeFetch, saveClaimToken } from "@/lib/guest-order";
 import { currencySymbol } from "@/lib/format";
 
 // Opened from the kiosk's QR: pay for that kiosk order on your own phone, no
@@ -40,7 +40,7 @@ export default function KioskPayPage({ params }: { params: { id: string } }) {
     if (!claim) return;
     setBusy(true);
     setError(null);
-    const res = await fetch("/api/pay", {
+    const res = await safeFetch("/api/pay", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ order_id: params.id, claim_token: claim, mobile: phone }),

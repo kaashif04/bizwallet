@@ -6,7 +6,7 @@ import Link from "next/link";
 import { AnimatePresence, motion } from "framer-motion";
 import { createClient } from "@/lib/supabase/client";
 import { currencySymbol } from "@/lib/format";
-import { billClaims, collectClaims, loadContact, phoneOk, saveBillClaims, saveContact, tableOrders, type BillShare, type TableBill } from "@/lib/guest-order";
+import { plain, safeFetch, billClaims, collectClaims, loadContact, phoneOk, saveBillClaims, saveContact, tableOrders, type BillShare, type TableBill } from "@/lib/guest-order";
 import { useCart } from "./cart-context";
 
 const sym = currencySymbol("MYR");
@@ -55,7 +55,7 @@ export default function BillSplit({ token, canPay }: { token: string; canPay: bo
       supabase.rpc("guest_table_bill", { p_token: token }),
       orders.length ? supabase.rpc("guest_bill_mine", { p_token: token, p_orders: orders }) : null,
     ]);
-    if (error) return setError(error.message);
+    if (error) return setError(plain(error.message));
     let b = data as TableBill;
     const m = mine?.data as { open?: boolean; items: string[]; my_due: number; my_food: number; online_pay_min: number | null } | null | undefined;
     if (b.open && m?.open) {
@@ -216,7 +216,7 @@ export default function BillSplit({ token, canPay }: { token: string; canPay: bo
     });
     if (error) {
       setPaying(false);
-      setError(error.message);
+      setError(plain(error.message));
       return load();
     }
     saveContact({ mobile: phone, name, email: email || undefined });
@@ -233,7 +233,7 @@ export default function BillSplit({ token, canPay }: { token: string; canPay: bo
     if (error) {
       setPaying(false);
       setConfirmAll(false); // back to the buttons, with the server's reason above them
-      setError(error.message);
+      setError(plain(error.message));
       return load();
     }
     remember((data as { id: string }).id);
@@ -244,7 +244,7 @@ export default function BillSplit({ token, canPay }: { token: string; canPay: bo
   async function open(id: string, cancel = false) {
     setPaying(true);
     setError(null);
-    const res = await fetch("/api/pay/bill", {
+    const res = await safeFetch("/api/pay/bill", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       // A guest's payment is theirs by its claim token.

@@ -12,7 +12,7 @@ import StatusOrb, { type OrbStage } from "@/components/order/StatusOrb";
 import AnimatedNumber from "@/components/customer/AnimatedNumber";
 import { loadStore } from "@/lib/hours";
 import { dayLabel, windowLabel } from "@/lib/preorder";
-import { loadClaimToken, loadContact, loadMenuPath, loadOrderPoints, phoneOk, saveContact, type GuestContact, type GuestOrderStatus } from "@/lib/guest-order";
+import { plain, safeFetch, loadClaimToken, loadContact, loadMenuPath, loadOrderPoints, phoneOk, saveContact, type GuestContact, type GuestOrderStatus } from "@/lib/guest-order";
 
 const STEPS: Record<string, string> = {
   awaiting_payment: "Waiting for your payment",
@@ -130,7 +130,7 @@ export default function GuestOrderStatusPage({ params }: { params: { id: string 
   async function change(action: "cancel" | "counter") {
     setCancelling(true);
     setError(null);
-    const res = await fetch("/api/pay/order", {
+    const res = await safeFetch("/api/pay/order", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ order_id: params.id, claim_token: claimToken, action }),
@@ -149,7 +149,7 @@ export default function GuestOrderStatusPage({ params }: { params: { id: string 
     if (guest && !contact) saveContact(guest);
     setPaying(true);
     setError(null);
-    const res = await fetch("/api/pay", {
+    const res = await safeFetch("/api/pay", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ order_id: params.id, claim_token: claimToken, ...guest }),
@@ -167,7 +167,7 @@ export default function GuestOrderStatusPage({ params }: { params: { id: string 
       p_id: params.id,
       p_claim_token: claimToken,
     });
-    if (error) setError(error.message);
+    if (error) setError(plain(error.message));
     else if (data) setOrder(data as GuestOrderStatus);
   }, [supabase, params.id, claimToken]);
 
@@ -230,7 +230,7 @@ export default function GuestOrderStatusPage({ params }: { params: { id: string 
         p_id: params.id,
         p_claim_token: claimToken,
       });
-      if (error) setError(error.message);
+      if (error) setError(plain(error.message));
       else refresh();
     })();
   }, [supabase, params.id, claimToken, order, refresh]);
