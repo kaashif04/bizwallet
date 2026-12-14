@@ -6,7 +6,7 @@ import Link from "next/link";
 import { AnimatePresence, motion } from "framer-motion";
 import { createClient } from "@/lib/supabase/client";
 import { currencySymbol } from "@/lib/format";
-import { billClaims, loadContact, phoneOk, saveBillClaims, saveContact, tableOrders, type BillShare, type TableBill } from "@/lib/guest-order";
+import { billClaims, collectClaims, loadContact, phoneOk, saveBillClaims, saveContact, tableOrders, type BillShare, type TableBill } from "@/lib/guest-order";
 import { useCart } from "./cart-context";
 
 const sym = currencySymbol("MYR");
@@ -103,25 +103,15 @@ export default function BillSplit({ token, canPay }: { token: string; canPay: bo
   }, [supabase, load, token]);
 
   // Signed in: payments this phone made signed out in the last 12 hours collect their
-  // points (one not finished yet is kept for next time). Then every round this phone ordered here (drinks first, food later, maybe before
-  // signing in) becomes this member's, so "Pay my order" covers all of them. One at a time;
-  // an order already claimed just says so, and the rest still go.
+  // points, and every round this phone ordered here (drinks first, food later, maybe before
+  // signing in) becomes this member's, so "Pay my order" covers all of them.
   useEffect(() => {
     if (signedIn !== true || claimed.current) return;
     claimed.current = true;
-    (async () => {
-      let points = 0;
-      const keep = [];
-      for (const c of billClaims()) {
-        const { data, error } = await supabase.rpc("claim_bill_payment", { p_id: c.id, p_claim_token: c.claim });
-        if (!error) points += Number((data as { points?: number } | null)?.points ?? 0);
-        else if (/isn't finished yet/.test(error.message)) keep.push(c);
-      }
-      saveBillClaims(keep);
+    collectClaims(supabase, token).then((points) => {
       if (points > 0) setEarned(points);
-      for (const o of tableOrders(token)) await supabase.rpc("claim_guest_order", { p_id: o.id, p_claim_token: o.claimToken });
       load();
-    })();
+    });
   }, [signedIn, supabase, token, load]);
 
   if (!bill) {
@@ -150,7 +140,8 @@ export default function BillSplit({ token, canPay }: { token: string; canPay: bo
         <div className="rounded-3xl bg-white p-6 text-center">
           <h2 className="text-xl font-semibold text-ink-900">{arrival === "paid" ? "All paid. Thank you!" : "No open bill at this table"}</h2>
           <p className="mt-2 text-sm text-ink-500">
-            {arrival === "paid" ? "Your payment closed the bill. Enjoy the rest of your day." : "Once you've ordered, your bill shows up here."}
+            {/* Someone else's payment may have been the one that closed it. */}
+            {arrival === "paid" ? "The whole bill is paid. Enjoy the rest of your day." : "Once you've ordered, your bill shows up here."}
           </p>
           {arrival === "paid" && signedIn === false && (
             <div className="mt-4">

@@ -332,6 +332,32 @@ export function saveBillClaims(list: BillClaim[]) {
   } catch {}
 }
 
+// Signed in: payments this phone made signed out collect their points (one not finished
+// yet is kept for next time), then every round this phone ordered at the table becomes
+// this member's. Returns the points earned. One run per page load, shared: the bill page
+// and the "visit ended" screen can both ask (the visit can end as they sign in).
+type ClaimRpc = { rpc: (fn: "claim_bill_payment" | "claim_guest_order", args: { p_id: string; p_claim_token: string }) => PromiseLike<{ data: unknown; error: { message: string } | null }> };
+const collecting = new Map<string, Promise<number>>();
+export function collectClaims(supabase: ClaimRpc, token: string): Promise<number> {
+  if (!collecting.has(token))
+    collecting.set(
+      token,
+      (async () => {
+        let points = 0;
+        const keep = [];
+        for (const c of billClaims()) {
+          const { data, error } = await supabase.rpc("claim_bill_payment", { p_id: c.id, p_claim_token: c.claim });
+          if (!error) points += Number((data as { points?: number } | null)?.points ?? 0);
+          else if (/isn't finished yet/.test(error.message)) keep.push(c);
+        }
+        saveBillClaims(keep);
+        for (const o of tableOrders(token)) await supabase.rpc("claim_guest_order", { p_id: o.id, p_claim_token: o.claimToken });
+        return points;
+      })()
+    );
+  return collecting.get(token)!;
+}
+
 // Where this order was placed from (/order/t/<token> or /order/p/<outlet>),
 // so the status page can offer "Order more".
 export function loadMenuPath(id: string): string | null {

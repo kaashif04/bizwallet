@@ -3,7 +3,7 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
-import { tableOrders } from "@/lib/guest-order";
+import { billClaims, collectClaims, tableOrders } from "@/lib/guest-order";
 import { Mascot } from "@/components/Mascot";
 
 // Scanning the table's QR starts a visit; nothing else does. A reopened tab,
@@ -102,6 +102,18 @@ export default function TableVisit({ token, children }: { token: string; childre
   // Back from paying the bill online: show them it's paid, even if that just closed the table.
   // Read once: the bill page strips ?paid= from the address straight away.
   const [paidReturn] = useState(() => typeof window !== "undefined" && location.pathname.endsWith("/bill") && location.search.includes("paid="));
+  // Paid signed out, then signed in after the table closed ("Sign in to collect points"):
+  // collect them here, since the bill page is gone.
+  const [earned, setEarned] = useState(0);
+  const hasEnded = !!ended;
+  useEffect(() => {
+    if (!hasEnded || !billClaims().length) return;
+    supabase
+      .from("members")
+      .select("id")
+      .maybeSingle()
+      .then(({ data }) => data && collectClaims(supabase, token).then(setEarned));
+  }, [hasEnded, supabase, token]);
   if (ended && !paidReturn) {
     const at = ended.table ? `Table ${ended.table}` : "your table";
     return (
@@ -114,6 +126,11 @@ export default function TableVisit({ token, children }: { token: string; childre
           {ended.hadVisit ? `Your visit at ${at} has ended. ` : ""}
           To order, scan the QR code on {ended.table ? `Table ${ended.table}` : "your table"} with your phone camera.
         </p>
+        {earned > 0 && (
+          <p role="status" className="mt-4 rounded-2xl bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-700">
+            You earned {earned} points
+          </p>
+        )}
         <Link
           href={`/scan${ended.table ? `?at=${encodeURIComponent(`Table ${ended.table}`)}` : ""}`}
           className="mt-6 inline-flex h-11 items-center rounded-full bg-brand-600 px-6 text-sm font-bold text-on shadow-sm transition active:scale-95"
