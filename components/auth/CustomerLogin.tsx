@@ -204,7 +204,7 @@ export default function CustomerLogin() {
 
       <div className="my-6 flex items-center gap-4">
         <div className="h-px flex-1 bg-slate-200" />
-        <span className="text-xs font-medium uppercase tracking-wider text-slate-400">
+        <span className="text-xs font-medium uppercase tracking-wider text-ink-500">
           or
         </span>
         <div className="h-px flex-1 bg-slate-200" />
@@ -252,7 +252,7 @@ export default function CustomerLogin() {
           <button
             type="button"
             onClick={handleForgotPassword}
-            className="-mt-1 ml-auto block py-2 text-right text-xs font-medium text-slate-500 transition hover:text-brand-600"
+            className="-mt-1 ml-auto block min-h-11 py-2 text-right text-xs font-medium text-slate-500 transition hover:text-brand-600"
           >
             Forgot password?
           </button>
@@ -269,7 +269,7 @@ export default function CustomerLogin() {
               setMode((m) => (m === "signup" ? "signin" : "signup"));
               reset();
             }}
-            className="-mx-1 -my-3 inline-block px-1 py-3 font-semibold text-brand-600 hover:text-brand-700"
+            className="-mx-1 -my-3 inline-block px-1 py-3 font-semibold text-brand-700 hover:text-brand-800"
           >
             {mode === "signup" ? "Sign in" : "Create an account"}
           </button>

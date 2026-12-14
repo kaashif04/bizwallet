@@ -73,7 +73,7 @@ export default function PointsCard({
               {ready ? `${ready.name} is ready` : next ? `Next: ${next.name}` : "Rewards"}
             </span>
             {next && (
-              <span className="shrink-0 text-xs text-on/85">
+              <span className="shrink-0 rounded-full bg-black/30 px-2 py-0.5 text-xs font-semibold text-on">
                 {(next.points_cost - points).toLocaleString()} pts to {ready ? next.name : "go"}
               </span>
             )}
@@ -90,12 +90,12 @@ export default function PointsCard({
           )}
         </span>
 
-        <span className="relative mt-5 flex items-center gap-2">
-          <span className={`rounded-full bg-on px-4 py-2 text-sm font-bold text-[#CA2851] ${ready ? "shine [--shine:rgb(202_40_81_/0.18)]" : ""}`}>
+        <span className="relative mt-5 flex flex-wrap items-center gap-2">
+          <span className={`whitespace-nowrap rounded-full bg-on px-4 py-2 text-sm font-bold text-[#CA2851] ${ready ? "shine [--shine:rgb(202_40_81_/0.18)]" : ""}`}>
             {ready ? "Redeem" : "See rewards"}
           </span>
           {unused > 0 && (
-            <span className="rounded-full bg-black/20 px-3 py-2 text-sm font-bold">
+            <span className="whitespace-nowrap rounded-full bg-black/20 px-3 py-2 text-sm font-bold">
               {unused} voucher{unused > 1 ? "s" : ""} to use
             </span>
           )}

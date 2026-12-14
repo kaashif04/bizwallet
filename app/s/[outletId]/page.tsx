@@ -371,7 +371,7 @@ export default async function StorePage({
                         </span>
                       </span>
                       <span className="shrink-0 text-sm font-semibold tabular-nums text-ink-900">{money(o.total)}</span>
-                      <span aria-hidden="true" className="text-ink-400">›</span>
+                      <span aria-hidden="true" className="text-ink-500">›</span>
                     </Link>
                   </li>
                 ))}
@@ -396,7 +396,7 @@ export default async function StorePage({
                           <span className="block text-xs font-medium text-ink-500">Last orders {clock(store.last_order_at)}</span>
                         )}
                       </span>
-                      <span aria-hidden="true" className="text-ink-400 transition group-open:rotate-90">›</span>
+                      <span aria-hidden="true" className="text-ink-500 transition group-open:rotate-90">›</span>
                     </summary>
                     <ul className="px-4 pb-3.5 text-sm">
                       {store.hours.map((d, i) => (

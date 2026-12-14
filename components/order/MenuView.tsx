@@ -60,7 +60,12 @@ export default function MenuView({
   useLayoutEffect(() => {
     const el = head.current;
     if (!el) return;
-    const measure = () => setTight(el.clientWidth / parseFloat(getComputedStyle(document.documentElement).fontSize) < 19);
+    // The row's own width, without its padding: a 320px phone has 280px for the buttons and name.
+    const measure = () => {
+      const cs = getComputedStyle(el);
+      const inner = el.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+      setTight(inner / parseFloat(getComputedStyle(document.documentElement).fontSize) < 19);
+    };
     measure();
     const ro = new ResizeObserver(measure);
     ro.observe(el);
@@ -117,7 +122,7 @@ export default function MenuView({
               placeholder="Search dishes and drinks"
               aria-label="Search dishes and drinks"
               enterKeyHint="search"
-              className="h-11 min-w-0 flex-1 rounded-full bg-white px-4 text-base text-slate-900 shadow-sm outline-none placeholder:text-slate-400"
+              className="h-11 min-w-0 flex-1 rounded-full bg-white px-4 text-base text-slate-900 shadow-sm placeholder:text-ink-500"
             />
             <button type="button" onClick={() => setQuery(null)} className="h-11 shrink-0 px-2 text-[15px] font-semibold text-brand-700">
               Cancel
@@ -510,7 +515,7 @@ function CategoryBar({
                 type="button"
                 onClick={() => jumpTo(c)}
                 aria-current={active === c ? "true" : undefined}
-                className={`relative whitespace-nowrap rounded-full px-4 py-2 text-sm font-semibold transition-colors duration-200 ${
+                className={`relative whitespace-nowrap rounded-full px-4 py-2 text-sm font-semibold transition-colors duration-200 before:absolute before:inset-x-0 before:-inset-y-1 before:content-[''] ${
                   active === c ? "text-on" : "text-slate-600 [@media(hover:hover)]:hover:text-slate-900"
                 }`}
               >

@@ -261,7 +261,7 @@ export default function BillSplit({ token, canPay }: { token: string; canPay: bo
   }
 
   return (
-    <Shell title={`Table ${bill.table}`} pad>
+    <Shell title={`Table ${bill.table}`}>
       <AnimatePresence>
         {arrival && !(arrival === "paid" && signedIn === false) && (
           <motion.p
@@ -377,9 +377,11 @@ export default function BillSplit({ token, canPay }: { token: string; canPay: bo
 
       {error && !guestForm && <p role="alert" className="mt-4 rounded-2xl bg-rose-50 px-4 py-3 text-sm text-rose-700">{error}</p>}
 
-      {/* Pay, within thumb reach */}
+      {/* Pay, within thumb reach. Sticky, not fixed: it floats above the tab bar (clear of the
+          raised cart button) while the bill scrolls, and settles under the totals at the end, so
+          however many buttons it holds it never covers the last lines of the bill. */}
       {bill.remaining > 0 && (
-        <div className="fixed inset-x-0 bottom-[calc(5.25rem+max(0.75rem,env(safe-area-inset-bottom)))] z-30 mx-auto max-w-md space-y-2 px-4">
+        <div className="sticky bottom-[calc(6.25rem+max(0.75rem,env(safe-area-inset-bottom)))] z-30 mt-4 space-y-2">
           {!canPay ? (
             <p className="rounded-full bg-white py-4 text-center text-sm font-semibold text-ink-700 shadow-lg">
               Please pay at the counter. Tap Get the bill on the table page.
@@ -403,7 +405,7 @@ export default function BillSplit({ token, canPay }: { token: string; canPay: bo
                 required
                 placeholder="Name"
                 aria-label="Name"
-                className="w-full rounded-xl bg-ink-50 px-4 py-3 text-base outline-none placeholder:text-ink-400"
+                className="w-full rounded-xl bg-ink-50 px-4 py-3 text-base placeholder:text-ink-500"
               />
               <input
                 value={form.phone}
@@ -415,7 +417,7 @@ export default function BillSplit({ token, canPay }: { token: string; canPay: bo
                 required
                 placeholder="Phone number"
                 aria-label="Phone number"
-                className="w-full rounded-xl bg-ink-50 px-4 py-3 text-base outline-none placeholder:text-ink-400"
+                className="w-full rounded-xl bg-ink-50 px-4 py-3 text-base placeholder:text-ink-500"
               />
               <input
                 value={form.email}
@@ -426,7 +428,7 @@ export default function BillSplit({ token, canPay }: { token: string; canPay: bo
                 autoComplete="email"
                 placeholder="Email for the receipt (optional)"
                 aria-label="Email (optional)"
-                className="w-full rounded-xl bg-ink-50 px-4 py-3 text-base outline-none placeholder:text-ink-400"
+                className="w-full rounded-xl bg-ink-50 px-4 py-3 text-base placeholder:text-ink-500"
               />
               {error && <p role="alert" className="rounded-2xl bg-rose-50 px-4 py-3 text-sm text-rose-700">{error}</p>}
               <div className="flex gap-2 pt-1">
@@ -490,7 +492,7 @@ export default function BillSplit({ token, canPay }: { token: string; canPay: bo
                     canPayMine ? "bg-white text-ink-800 ring-1 ring-inset ring-ink-200" : "bg-brand-600 text-on hover:brightness-95"
                   }`}
                 >
-                  Sign in to pay for the whole table.
+                  Sign in to pay for the whole table
                 </Link>
               ) : canPayAll && (
                 <button
@@ -513,7 +515,8 @@ export default function BillSplit({ token, canPay }: { token: string; canPay: bo
                   onClick={() => (signedIn === false ? setGuestForm(true) : pay({ mode: "mine" }))}
                   disabled={paying || signedIn === null}
                   className={`h-14 w-full rounded-full text-base font-bold shadow-lg transition active:scale-[0.97] disabled:opacity-50 ${
-                    canPayAll ? "bg-white text-ink-800 ring-1 ring-inset ring-ink-200" : "bg-brand-600 text-on hover:brightness-95"
+                    // Signed out, this is the one payment they can make here, so it leads.
+                    canPayAll && signedIn !== false ? "bg-white text-ink-800 ring-1 ring-inset ring-ink-200" : "bg-brand-600 text-on hover:brightness-95"
                   }`}
                 >
                   {paying ? "Opening payment…" : `Pay my order · ${money(bill.my_due)}`}
@@ -549,10 +552,10 @@ function Earned({ n }: { n: number }) {
   );
 }
 
-function Shell({ title, pad, children }: { title: string; pad?: boolean; children: React.ReactNode }) {
+function Shell({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <main className="min-h-dvh bg-ink-50">
-      <div className={`mx-auto max-w-md px-4 pt-[max(1rem,env(safe-area-inset-top))] ${pad ? "pb-[calc(12rem+env(safe-area-inset-bottom))]" : "pb-[calc(7rem+env(safe-area-inset-bottom))]"}`}>
+      <div className="mx-auto max-w-md px-4 pb-[calc(7rem+env(safe-area-inset-bottom))] pt-[max(1rem,env(safe-area-inset-top))]">
         <div className="mb-5 flex h-11 items-center">
           <h1 className="text-xl font-semibold tracking-[-0.02em] text-ink-900">
             {title} · <span className="text-ink-500">Bill</span>

@@ -11,7 +11,7 @@ import SheetGrip, { sheetDrag } from "@/components/order/SheetGrip";
 const TODAY = new Date().toISOString().slice(0, 10);
 
 const inputClass =
-  "w-full rounded-xl border border-slate-200 px-4 py-3 text-base text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-accent-500 focus:ring-2 focus:ring-accent-500/30";
+  "w-full rounded-xl border border-slate-200 px-4 py-3 text-base text-slate-900 outline-none transition placeholder:text-ink-500 focus:border-accent-500 focus:ring-2 focus:ring-accent-500/30";
 
 // Only what a restaurant needs to reach you and treat you on your birthday (PDPA:
 // collect no more than that). Gender, diet and address are no longer asked.

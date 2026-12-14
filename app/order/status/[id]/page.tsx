@@ -385,7 +385,7 @@ export default function GuestOrderStatusPage({ params }: { params: { id: string 
               autoComplete="tel"
               placeholder="Your phone number"
               aria-label="Your phone number"
-              className="mt-4 w-full rounded-xl bg-ink-50 px-4 py-3 text-center text-base outline-none placeholder:text-ink-400"
+              className="mt-4 w-full rounded-xl bg-ink-50 px-4 py-3 text-center text-base placeholder:text-ink-500"
             />
           )}
           <button
@@ -580,10 +580,10 @@ export default function GuestOrderStatusPage({ params }: { params: { id: string 
         ))}
         {(order.cancelled_items ?? []).map((c, n) => (
           <li key={`x${n}`} className="py-3 text-sm">
-            <span className="block text-ink-400 line-through">
+            <span className="block text-ink-500 line-through">
               {c.quantity} × {c.name}
             </span>
-            {c.options && <span className="block text-xs text-ink-400 line-through">{c.options}</span>}
+            {c.options && <span className="block text-xs text-ink-500 line-through">{c.options}</span>}
             <span className="mt-0.5 block text-xs font-semibold text-rose-700">
               Cancelled by the restaurant{c.reason ? ` · ${c.reason}` : ""}
             </span>

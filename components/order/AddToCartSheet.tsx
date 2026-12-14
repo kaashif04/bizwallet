@@ -235,7 +235,7 @@ export default function AddToCartSheet({
   // Big photo (edge to edge) on the first look; later steps keep a small one.
   const hero = item.imageUrl ? (
     // eslint-disable-next-line @next/next/no-img-element
-    <img src={item.imageUrl} alt={dish.name} decoding="async" className="-mx-5 aspect-[4/3] w-[calc(100%+2.5rem)] max-w-none bg-slate-100 object-cover" />
+    <img src={item.imageUrl} alt={dish.name} decoding="async" className="-mx-5 aspect-[4/3] max-h-[38dvh] w-[calc(100%+2.5rem)] max-w-none bg-slate-100 object-cover" />
   ) : null;
   const title = (
     <h2 id="dish-title" className="text-2xl leading-tight text-slate-900">
