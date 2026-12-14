@@ -106,7 +106,7 @@ export function OfferPicture({
           className="absolute inset-0 h-full w-full object-cover object-right"
         />
       ) : (
-        <svg viewBox="0 0 64 64" aria-hidden="true" className="absolute right-[8%] top-1/2 h-[46%] -translate-y-1/2 text-on/80" fill="none" stroke="currentColor" strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round">
+        <svg viewBox="0 0 64 64" aria-hidden="true" className="absolute right-[6%] top-[38%] h-[40%] -translate-y-1/2 text-on/50" fill="none" stroke="currentColor" strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round">
           <path d="M8 36h48a24 24 0 0 1-48 0Z" />
           <path d="M4 36h56M26 20c0-4 4-4 4-8M34 22c0-4 4-4 4-8" />
         </svg>
