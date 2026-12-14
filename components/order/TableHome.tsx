@@ -295,7 +295,7 @@ export default function TableHome({
               </a>
             )
           )}
-          <p className="pt-2 text-center text-xs text-ink-400">Powered by BizEazy Wallet</p>
+          <p className="pt-2 text-center text-xs text-ink-400">Powered by BizEazy Order</p>
         </div>
       </main>
       <AnimatePresence>

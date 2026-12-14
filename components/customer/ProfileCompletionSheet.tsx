@@ -51,7 +51,7 @@ function copy(field: FieldKey, place?: SheetPlace): { question: string; hint?: s
           : "For birthday treats from restaurants that give them. You can't change it later.",
       };
     case "marketingConsent":
-      return { question: "Want news and updates from BizEazy Wallet?", hint: "Offers from each restaurant are set in Promotions." };
+      return { question: "Want news and updates from BizEazy Order?", hint: "Offers from each restaurant are set in Promotions." };
     case "companyConsent":
       return {
         question: `Get offers from ${place?.name}?`,

@@ -1,5 +1,5 @@
 // The restaurant this phone last came from (table QR, receipt QR or its link).
-// BizEazy Wallet has no app-wide home: signing in or opening the bare domain lands there
+// BizEazy Order has no app-wide home: signing in or opening the bare domain lands there
 // (or on the scanner, when this phone has never been to one).
 export const PLACE_COOKIE = "bw_place";
 

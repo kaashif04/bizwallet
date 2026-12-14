@@ -32,7 +32,7 @@ export default function InstallCard() {
     <div className="mt-8 flex items-center gap-4 rounded-2xl bg-white p-5">
       <img src="/icon-192.png" alt="" className="h-12 w-12 shrink-0 rounded-xl" />
       <div className="min-w-0 flex-1">
-        <p className="text-sm font-bold text-ink-900">Keep BizEazy Wallet on your phone</p>
+        <p className="text-sm font-bold text-ink-900">Keep BizEazy Order on your phone</p>
         <p className="mt-0.5 text-xs text-ink-600">
           {prompt ? "Opens like an app, with your points and orders." : "Tap Share, then “Add to Home Screen”."}
         </p>

@@ -16,7 +16,7 @@ const OLD_HOSTS = new Set(["bizeazy-wallet.yabarr.com", "bizeazy-wallet.vercel.a
 //  - Signed-in member on / or /login                 -> ?redirect, else the last restaurant's page, else the scanner
 //  - Signed in without a member row (BizEazy POS staff)   -> /login?account=staff
 //
-// BizEazy Wallet is customer-only; managers use the BizEazy POS dashboard.
+// BizEazy Order is customer-only; managers use the BizEazy POS dashboard.
 export async function middleware(request: NextRequest) {
   // Old addresses (printed table QRs, links already shared) move to the main one, same path and query.
   // Pages only: /api stays put, because Billplz and Lalamove call back to the address they were given.

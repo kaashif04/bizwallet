@@ -7,8 +7,8 @@ import "./globals.css";
 const body = Inter({ subsets: ["latin"], variable: "--font-body" });
 
 export const metadata: Metadata = {
-  title: { default: "BizEazy Wallet", template: "%s · BizEazy Wallet" },
-  appleWebApp: { capable: true, title: "BizEazy Wallet", statusBarStyle: "default" },
+  title: { default: "BizEazy Order", template: "%s · BizEazy Order" },
+  appleWebApp: { capable: true, title: "BizEazy Order", statusBarStyle: "default" },
   description: "Order from your table, pay at the counter, earn points every visit.",
 };
 

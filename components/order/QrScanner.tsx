@@ -105,7 +105,7 @@ export default function QrScanner({ onPath }: { onPath: (path: string) => void }
       </div>
       {wrongCode && (
         <p className="absolute inset-x-4 bottom-4 rounded-2xl bg-white/95 px-4 py-2.5 text-center text-sm font-medium text-slate-800">
-          That isn&apos;t a BizEazy Wallet QR. Point at the code on your table or receipt.
+          That isn&apos;t a BizEazy Order QR. Point at the code on your table or receipt.
         </p>
       )}
     </div>
