@@ -28,7 +28,9 @@ export async function POST(request: Request) {
     .select("id, member_id, amount, status, payment_ref, outlet_id, created_at, claim_token, payer_name, payer_phone, payer_email")
     .eq("id", payment_id)
     .maybeSingle();
-  const mine = guest ? pay?.member_id === null && pay.claim_token === claim_token : pay?.member_id === user!.id;
+  // Started signed out: theirs by its claim token, also after they sign in mid-payment.
+  const byClaim = pay?.member_id === null && typeof claim_token === "string" && pay.claim_token === claim_token;
+  const mine = byClaim || (!guest && pay?.member_id === user!.id);
   if (!pay || !mine) return NextResponse.json({ error: "Payment not found." }, { status: 404 });
   if (pay.status === "paid") return NextResponse.json({ paid: true });
   if (pay.status !== "pending") return NextResponse.json({ error: "That payment was cancelled.", gone: true }, { status: 410 });
@@ -57,9 +59,9 @@ export async function POST(request: Request) {
     const origin = new URL(request.url).origin;
     const [{ data: outlet }, { data: member }] = await Promise.all([
       admin.from("outlets").select("name").eq("id", pay.outlet_id).maybeSingle(),
-      guest ? Promise.resolve({ data: null }) : admin.from("members").select("full_name").eq("id", user!.id).maybeSingle(),
+      byClaim ? Promise.resolve({ data: null }) : admin.from("members").select("full_name").eq("id", user!.id).maybeSingle(),
     ]);
-    const payer = guest
+    const payer = byClaim
       ? { email: pay.payer_email || undefined, mobile: pay.payer_phone?.replace(/\D/g, "") || undefined, name: pay.payer_name || "Guest" }
       : { email: user!.email!, name: member?.full_name || user!.email!.split("@")[0] };
     const bill = await createBill({
