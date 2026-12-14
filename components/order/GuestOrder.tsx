@@ -63,6 +63,7 @@ export default function GuestOrder(
   const [suggestions, setSuggestions] = useKept<Suggestions | null>(k + "suggestions", null);
   const [preorders, setPreorders] = useState<PreorderOffer[]>([]);
   const [nudge, setNudge] = useState<{ item: MenuItem; after: string } | null>(null);
+  const [dropped, setDropped] = useState<string[]>([]); // kept-cart dishes this menu doesn't have (dine-in only, removed)
   const [vegOnly, setVegOnly] = useVegOnly();
   const [lastOrder, setLastOrder] = useKept<PastOrder | null>(k + "lastOrder", null);
   const [delivery, setDelivery] = useKept<DeliveryInfo | null>(k + "delivery", null); // null = this branch doesn't deliver
@@ -195,7 +196,12 @@ export default function GuestOrder(
   const { sync, lines: cartLines } = cart;
   const restored = cartLines.length > 0;
   useEffect(() => {
-    if (items.length && restored) sync(items, groupsByItem);
+    if (!items.length || !restored) return;
+    const ids = new Set(items.map((i) => i.id));
+    const gone = cartLines.filter((l) => !ids.has(l.item.id)).map((l) => l.item.name);
+    if (gone.length) setDropped((d) => Array.from(new Set([...d, ...gone])));
+    sync(items, groupsByItem);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- cartLines is read once per menu/cart restore
   }, [items, groupsByItem, restored, sync]);
 
   // Steamboat trays but no soup base: an item free with some categories (the soup
@@ -354,8 +360,16 @@ export default function GuestOrder(
         onItemClick={addSuggested} // the +: no choices goes straight into the cart
         onItemOpen={(i) => i.isAvailable !== false && (setNudge(null), setSheetItem(i))}
         filter={
-          (props.closed || lastOrder || hasVeg) && (
+          (props.closed || lastOrder || hasVeg || dropped.length > 0) && (
             <>
+              {dropped.length > 0 && (
+                <div className="flex items-start gap-3 rounded-2xl bg-amber-100 px-4 py-3 text-[15px] text-amber-800" role="status">
+                  <p className="flex-1">
+                    <b>{dropped.join(", ")}</b> {dropped.length > 1 ? "aren't" : "isn't"} on this menu ({menu.table ? "this table" : "pickup and delivery"}), so {dropped.length > 1 ? "they were" : "it was"} taken out of your order. Dine-in only dishes can be ordered at the table.
+                  </p>
+                  <button type="button" onClick={() => setDropped([])} aria-label="Dismiss" className="-mr-2 -mt-1 flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-lg font-bold active:bg-amber-100/60">×</button>
+                </div>
+              )}
               {props.closed && <ClosedNotice {...props.closed} table={!!props.token} />}
               {lastOrder && (
                 <OrderAgain order={lastOrder} byId={byId} groupsByItem={groupsByItem} currency={CURRENCY} packed={!menu.table} onView={() => setReviewing(true)} />
@@ -679,7 +693,9 @@ function CartReview({
     if (error) {
       setPlacing(false);
       if (pickupAt) setSlotsRefresh((n) => n + 1); // the time may have just filled up
-      return setError(error.message);
+      // The menu changed after this page loaded: the database's own words are "X is not available for pickup. Please remove it or order it dine-in."
+      const dineIn = /^(.+) is not available for pickup/.exec(error.message);
+      return setError(dineIn ? `${dineIn[1]} is dine-in only. Take it out of your order, or order it at a table.` : error.message);
     }
     requestId.current = null;
     if (guest && phoneOk(payPhone)) contact();
