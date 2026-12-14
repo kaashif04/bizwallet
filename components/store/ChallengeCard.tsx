@@ -30,7 +30,7 @@ export default function ChallengeCard({ c }: { c: Challenge }) {
             <li
               key={i}
               className={`flex h-8 w-8 items-center justify-center rounded-full text-xs font-bold ${
-                i < done ? "bg-accent-600 text-on" : i === c.visits_required - 1 ? "bg-brand-50 text-brand-700 ring-1 ring-inset ring-brand-200" : "bg-ink-50 text-ink-400 shadow-well"
+                i < done ? "bg-accent-600 text-on" : i === c.visits_required - 1 ? "bg-brand-50 text-brand-700 ring-1 ring-inset ring-brand-200" : "bg-ink-50 text-ink-500 shadow-well"
               }`}
             >
               {i < done ? (

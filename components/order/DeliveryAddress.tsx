@@ -196,7 +196,7 @@ export default function DeliveryAddress({
     onChange((d) => ({ ...d, lat: null, lng: null, address: "", quote: null, quoting: false, error: null }));
   }
 
-  const input = "w-full rounded-xl bg-white px-4 py-3 text-base outline-none placeholder:text-ink-400";
+  const input = "w-full rounded-xl bg-white px-4 py-3 text-base placeholder:text-ink-500";
   const picked = value.lat != null && value.lng != null;
   return (
     <div className="mt-4 space-y-2 rounded-2xl bg-ink-50 p-4">

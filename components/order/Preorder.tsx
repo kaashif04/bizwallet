@@ -565,7 +565,7 @@ function Checkout({
     router.replace(`/order/status/${data.id}`); // its Pay button retries
   }
 
-  const input = "w-full rounded-xl bg-white px-4 py-3 text-base outline-none placeholder:text-ink-500";
+  const input = "w-full rounded-xl bg-white px-4 py-3 text-base placeholder:text-ink-500";
   return (
     <motion.div
       role="dialog"
@@ -678,7 +678,7 @@ function Checkout({
 
           <label className="block">
             <span className="mb-2 block text-[15px] font-semibold text-ink-900">Note for the kitchen (optional)</span>
-            <textarea value={note} onChange={(e) => setNote(e.target.value)} maxLength={200} rows={2} className="w-full resize-none rounded-2xl bg-white px-4 py-3 text-base outline-none" />
+            <textarea value={note} onChange={(e) => setNote(e.target.value)} maxLength={200} rows={2} className="w-full resize-none rounded-2xl bg-white px-4 py-3 text-base" />
           </label>
         </div>
       </div>

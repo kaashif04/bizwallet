@@ -82,7 +82,7 @@ export function TimeGrid({ times, value, onPick, page = false }: { times: string
                 <span className="font-bold text-ink-900">{p}</span>
                 <span className="text-ink-500"> · {range}</span>
               </span>
-              <span aria-hidden="true" className="text-ink-400">›</span>
+              <span aria-hidden="true" className="text-ink-500">›</span>
             </button>
           );
         return (

@@ -123,7 +123,7 @@ export default function ProfileView({ data }: { data: ProfileData }) {
                   setDraft(name);
                   setEditing(true);
                 }}
-                className="-ml-2 mt-1 inline-flex h-8 items-center gap-1.5 rounded-full px-2 text-sm font-bold text-brand-700 transition hover:bg-brand-50"
+                className="-mb-1.5 -ml-2 -mt-0.5 inline-flex h-11 items-center gap-1.5 rounded-full px-2 text-sm font-bold text-brand-700 transition hover:bg-brand-50"
               >
                 <PencilIcon />
                 Edit name
@@ -197,7 +197,7 @@ export default function ProfileView({ data }: { data: ProfileData }) {
               <span className="block text-sm font-bold text-ink-900">Promotions</span>
               <span className="block text-xs text-ink-500">{promoSummary(data.places)}</span>
             </span>
-            <span aria-hidden="true" className="text-lg text-ink-400">›</span>
+            <span aria-hidden="true" className="text-lg text-ink-500">›</span>
           </Link>
         </div>
       </section>
@@ -275,7 +275,7 @@ function Row({
           {verified ? "Verified" : "Unverified"}
         </span>
       )}
-      {chevron && <span aria-hidden="true" className="text-lg text-ink-400">›</span>}
+      {chevron && <span aria-hidden="true" className="text-lg text-ink-500">›</span>}
     </div>
   );
 }

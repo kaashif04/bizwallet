@@ -73,7 +73,7 @@ export default function PointsCard({
               {ready ? `${ready.name} is ready` : next ? `Next: ${next.name}` : "Rewards"}
             </span>
             {next && (
-              <span className="shrink-0 text-xs text-on/85">
+              <span className="shrink-0 rounded-full bg-black/30 px-2 py-0.5 text-xs font-semibold text-on">
                 {(next.points_cost - points).toLocaleString()} pts to {ready ? next.name : "go"}
               </span>
             )}

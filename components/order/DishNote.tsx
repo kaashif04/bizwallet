@@ -31,7 +31,7 @@ export default function DishNote({ value, onChange, name, className = "" }: { va
       enterKeyHint="done"
       placeholder="e.g. No chilli, less oil"
       aria-label={`Note for the kitchen on ${name}`}
-      className={`h-11 w-full rounded-xl bg-ink-50 px-3.5 text-base text-ink-900 shadow-well outline-none placeholder:text-ink-400 focus:ring-2 focus:ring-accent-500 ${className}`}
+      className={`h-11 w-full rounded-xl bg-ink-50 px-3.5 text-base text-ink-900 shadow-well outline-none placeholder:text-ink-500 focus:ring-2 focus:ring-accent-500 ${className}`}
     />
   );
 }

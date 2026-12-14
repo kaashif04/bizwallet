@@ -912,7 +912,7 @@ function CartReview({
         <details className="group mt-3 rounded-2xl bg-ink-50 px-4 py-1" open={!!(note || name)}>
           <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between text-sm font-bold text-ink-800">
             {memberName || guest ? "Note for the kitchen" : "Your name or a note for the kitchen"}
-            <span aria-hidden="true" className="text-ink-400 transition group-open:rotate-90">›</span>
+            <span aria-hidden="true" className="text-ink-500 transition group-open:rotate-90">›</span>
           </summary>
           {!memberName && !guest && (
             <label className="block pb-3">
@@ -923,7 +923,7 @@ function CartReview({
                 maxLength={60}
                 autoComplete="given-name"
                 placeholder={token ? "Leave blank and we'll call you a Guest number" : undefined}
-                className="w-full rounded-2xl border-2 border-slate-100 bg-white px-4 py-3 text-base outline-none transition placeholder:text-ink-400 focus:border-accent-500"
+                className="w-full rounded-2xl border-2 border-slate-100 bg-white px-4 py-3 text-base outline-none transition placeholder:text-ink-500 focus:border-accent-500"
               />
             </label>
           )}
@@ -995,7 +995,7 @@ function CartReview({
                   aria-label="Promo code"
                   autoCapitalize="characters"
                   autoComplete="off"
-                  className="min-w-0 flex-1 rounded-xl bg-ink-50 px-4 py-2.5 font-mono text-base uppercase tracking-wider text-ink-900 shadow-pressed outline-none placeholder:font-sans placeholder:normal-case placeholder:tracking-normal placeholder:text-ink-400"
+                  className="min-w-0 flex-1 rounded-xl bg-ink-50 px-4 py-2.5 font-mono text-base uppercase tracking-wider text-ink-900 shadow-pressed placeholder:font-sans placeholder:normal-case placeholder:tracking-normal placeholder:text-ink-500"
                 />
                 <button
                   type="submit"
@@ -1138,7 +1138,7 @@ function CartReview({
               {methods.map(([value, label, hint]) => (
                 <label
                   key={value}
-                  className={`cursor-pointer rounded-xl px-3 py-2.5 transition ${
+                  className={`cursor-pointer rounded-xl px-3 py-2.5 transition has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-accent-500 ${
                     payWith === value ? "bg-brand-600 text-on shadow-sm" : "bg-ink-50 text-ink-800 shadow-well"
                   }`}
                 >
@@ -1173,7 +1173,7 @@ function CartReview({
               required={payNow}
               placeholder={payNow ? "Name" : "Name (optional)"}
               aria-label={payNow ? "Name (required to pay now)" : "Name (optional)"}
-              className="w-full rounded-xl bg-white px-4 py-3 text-base outline-none placeholder:text-ink-400"
+              className="w-full rounded-xl bg-white px-4 py-3 text-base placeholder:text-ink-500"
             />
             <input
               value={phone}
@@ -1184,7 +1184,7 @@ function CartReview({
               required={payNow}
               placeholder={payNow ? "Phone number" : "Phone number (optional)"}
               aria-label={payNow ? "Phone number (required to pay now)" : "Phone number (optional)"}
-              className="w-full rounded-xl bg-white px-4 py-3 text-base outline-none placeholder:text-ink-400"
+              className="w-full rounded-xl bg-white px-4 py-3 text-base placeholder:text-ink-500"
             />
             <input
               value={email}
@@ -1193,7 +1193,7 @@ function CartReview({
               autoComplete="email"
               placeholder="Email (optional)"
               aria-label="Email (optional)"
-              className="w-full rounded-xl bg-white px-4 py-3 text-base outline-none placeholder:text-ink-400"
+              className="w-full rounded-xl bg-white px-4 py-3 text-base placeholder:text-ink-500"
             />
           </div>
         )}

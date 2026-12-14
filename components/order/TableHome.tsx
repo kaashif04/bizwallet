@@ -235,14 +235,14 @@ export default function TableHome({
             <div>
               <div className="grid grid-cols-2 gap-3">
                 {shut ? (
-                  <BigButton icon={TILE.menu} title={orders.length ? "Order more" : "Order now"} sub={shut} className="bg-ink-100 text-ink-400 shadow-none" />
+                  <BigButton icon={TILE.menu} title={orders.length ? "Order more" : "Order now"} sub={shut} className="bg-ink-100 text-ink-500 shadow-none" />
                 ) : (
                   <BigButton href={`/order/t/${token}/menu`} icon={TILE.menu} title={orders.length ? "Order more" : "Order now"} sub="Eat here" className="bg-brand-600 text-on" />
                 )}
                 {takeaway ? (
                   <BigButton href={`/order/p/${home.outlet.id}`} icon={TILE.takeaway} title="Takeaway" sub="Pay & collect" className="bg-ink-900 text-ink-50" />
                 ) : (
-                  <BigButton icon={TILE.takeaway} title="Takeaway" sub="Unavailable now" className="bg-ink-100 text-ink-400 shadow-none" />
+                  <BigButton icon={TILE.takeaway} title="Takeaway" sub="Unavailable now" className="bg-ink-100 text-ink-500 shadow-none" />
                 )}
               </div>
             </div>
@@ -299,11 +299,11 @@ export default function TableHome({
                 className="flex items-center justify-between rounded-2xl bg-white px-4 py-3.5 text-sm font-bold text-ink-900 transition hover:bg-ink-100"
               >
                 Review us on Google
-                <span aria-hidden="true" className="text-ink-400">›</span>
+                <span aria-hidden="true" className="text-ink-500">›</span>
               </a>
             )
           )}
-          <p className="pt-2 text-center text-xs text-ink-400">Powered by BizEazy Order</p>
+          <p className="pt-2 text-center text-xs text-ink-500">Powered by BizEazy Order</p>
         </div>
       </main>
       <AnimatePresence>
@@ -364,7 +364,7 @@ function YourTable({ orders, canCallBill }: { orders: GuestOrderStatus[]; canCal
                     {o.paid ? " · Paid" : ""}
                   </span>
                 </span>
-                <span aria-hidden="true" className="text-ink-400">›</span>
+                <span aria-hidden="true" className="text-ink-500">›</span>
               </span>
               {o.status !== "cancelled" && (
                 <span className="mt-2.5 grid grid-cols-3 gap-1.5" aria-hidden="true">
@@ -587,7 +587,7 @@ function Points({ me, outletId, token, signIn }: { me: Me; outletId: string; tok
             {me.vouchers > 0 ? `${me.vouchers} voucher${me.vouchers > 1 ? "s" : ""} to use · ` : ""}Rewards and offers
           </span>
         </span>
-        <span aria-hidden="true" className="text-ink-400">›</span>
+        <span aria-hidden="true" className="text-ink-500">›</span>
       </Link>
     </section>
   );
@@ -809,7 +809,7 @@ function Feedback({ token, reviewUrl, canCallStaff }: { token: string; reviewUrl
                     rows={3}
                     placeholder={rating <= 3 ? "Only the owner sees this." : "Anything for the owner? (optional)"}
                     aria-label="Your note to the owner"
-                    className="mt-3 w-full resize-none rounded-xl bg-ink-50 px-3 py-2.5 text-base text-ink-900 outline-none placeholder:text-ink-400"
+                    className="mt-3 w-full resize-none rounded-xl bg-ink-50 px-3 py-2.5 text-base text-ink-900 placeholder:text-ink-500"
                   />
                   {error && <p className="mt-2 text-sm text-rose-700">{error}</p>}
                   <button
