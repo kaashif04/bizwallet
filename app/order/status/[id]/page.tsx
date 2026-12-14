@@ -406,6 +406,10 @@ export default function GuestOrderStatusPage({ params }: { params: { id: string 
               Pay at the counter instead
             </button>
           )}
+          {/* Next to the button: at the page's foot it's off-screen and Pay seems to do nothing. */}
+          {error && (
+            <p role="alert" className="mt-3 text-sm text-red-700">{error}</p>
+          )}
         </div>
       )}
 
@@ -743,7 +747,7 @@ export default function GuestOrderStatusPage({ params }: { params: { id: string 
         </div>
       )}
       {step >= 0 && <InstallCard />}
-      {error && (
+      {error && order.status !== "awaiting_payment" && (
         <p role="alert" className="mt-4 text-sm text-red-700">{error}</p>
       )}
     </Shell>
