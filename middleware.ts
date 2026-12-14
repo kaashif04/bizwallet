@@ -7,6 +7,7 @@ import { cookieDomain, pathSlug, storeSlug } from "@/lib/store-host";
 // Store address -> outlet, kept a minute per server instance so the home page
 // doesn't pay a lookup every visit. ponytail: per-instance cache; a renamed address shows within a minute.
 const slugs = new Map<string, { id: string | null; at: number }>();
+const OLD_HOSTS = new Set(["bizeazy-wallet.yabarr.com", "bizeazy-wallet.vercel.app"]);
 
 // Route protection + session refresh.
 //
@@ -17,6 +18,18 @@ const slugs = new Map<string, { id: string | null; at: number }>();
 //
 // BizEazy Wallet is customer-only; managers use the BizEazy POS dashboard.
 export async function middleware(request: NextRequest) {
+  // Old addresses (printed table QRs, links already shared) move to the main one, same path and query.
+  // Pages only: /api stays put, because Billplz and Lalamove call back to the address they were given.
+  const main = process.env.MAIN_HOST;
+  const at = request.headers.get("host")?.split(":")[0].toLowerCase();
+  if (main && at && at !== main && OLD_HOSTS.has(at) && !request.nextUrl.pathname.startsWith("/api/") && (request.method === "GET" || request.method === "HEAD")) {
+    const to = request.nextUrl.clone();
+    to.host = main;
+    to.port = "";
+    to.protocol = "https:";
+    return NextResponse.redirect(to, 308);
+  }
+
   // Start with a passthrough response we can attach refreshed cookies to.
   let response = NextResponse.next({ request });
 

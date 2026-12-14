@@ -18,7 +18,7 @@ function nextPath(): string {
 // origins in Google Cloud; add a host there and here together. Elsewhere the old
 // redirect sign-in stays.
 const GOOGLE_ID = "438736335982-6sgahehsjpt0jh8jpkml58g0ins4b6kd.apps.googleusercontent.com";
-const GIS_HOSTS = ["bizeazy-wallet.yabarr.com", "localhost:3000"];
+const GIS_HOSTS = ["bizeazy-order.yabarr.com", "bizeazy-wallet.yabarr.com", "localhost:3000"];
 
 function loadGsi(): Promise<void> {
   return new Promise((ok, bad) => {
