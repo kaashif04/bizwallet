@@ -315,6 +315,23 @@ export function tableOrders(token: string): { id: string; claimToken: string; at
   }
 }
 
+// Bill payments a signed-out guest started on this phone, so signing in within 12
+// hours collects their points (claim_bill_payment). Older ones are dropped.
+export type BillClaim = { id: string; claim: string; at: number };
+export function billClaims(): BillClaim[] {
+  try {
+    const list = JSON.parse(localStorage.getItem("bw_bill_claims") ?? "[]");
+    return Array.isArray(list) ? list.filter((c) => c?.id && c?.claim && Date.now() - c.at < 12 * 3_600_000) : [];
+  } catch {
+    return [];
+  }
+}
+export function saveBillClaims(list: BillClaim[]) {
+  try {
+    localStorage.setItem("bw_bill_claims", JSON.stringify(list));
+  } catch {}
+}
+
 // Where this order was placed from (/order/t/<token> or /order/p/<outlet>),
 // so the status page can offer "Order more".
 export function loadMenuPath(id: string): string | null {

@@ -5,7 +5,8 @@ import { billplzEnabled, createBill, deleteBill, getBill } from "@/lib/billplz";
 import { cancelBillPayment, confirmBill } from "@/lib/pickup-payment";
 
 // Open Billplz for a share of a table bill (wallet_bill_pay_start made it and set
-// the amount). Returns the Billplz page, or { paid: true } if it's already paid.
+// the amount; guest_bill_pay_start for a signed-out guest, who proves the row is
+// theirs with its claim_token). Returns the Billplz page, or { paid: true } if it's already paid.
 export async function POST(request: Request) {
   if (!billplzEnabled() || process.env.BILL_SPLIT !== "1") {
     return NextResponse.json({ error: "Paying the bill from your phone isn't on here yet. Please pay at the counter." }, { status: 503 });
@@ -13,20 +14,22 @@ export async function POST(request: Request) {
   const {
     data: { user },
   } = await createClient().auth.getUser();
-  if (!user?.email) return NextResponse.json({ error: "Please sign in to pay." }, { status: 401 });
 
-  const { payment_id, token, cancel } = await request.json().catch(() => ({}));
+  const { payment_id, token, cancel, claim_token } = await request.json().catch(() => ({}));
   if (typeof payment_id !== "string" || typeof token !== "string" || !/^[\w-]{1,64}$/.test(token)) {
     return NextResponse.json({ error: "Invalid request" }, { status: 400 });
   }
+  const guest = !user?.email;
+  if (guest && typeof claim_token !== "string") return NextResponse.json({ error: "Please sign in to pay." }, { status: 401 });
 
   const admin = createAdminClient();
   const { data: pay } = await admin
     .from("wallet_bill_payments")
-    .select("id, member_id, amount, status, payment_ref, outlet_id, created_at")
+    .select("id, member_id, amount, status, payment_ref, outlet_id, created_at, claim_token, payer_name, payer_phone, payer_email")
     .eq("id", payment_id)
     .maybeSingle();
-  if (!pay || pay.member_id !== user.id) return NextResponse.json({ error: "Payment not found." }, { status: 404 });
+  const mine = guest ? pay?.member_id === null && pay.claim_token === claim_token : pay?.member_id === user!.id;
+  if (!pay || !mine) return NextResponse.json({ error: "Payment not found." }, { status: 404 });
   if (pay.status === "paid") return NextResponse.json({ paid: true });
   if (pay.status !== "pending") return NextResponse.json({ error: "That payment was cancelled.", gone: true }, { status: 410 });
 
@@ -54,13 +57,15 @@ export async function POST(request: Request) {
     const origin = new URL(request.url).origin;
     const [{ data: outlet }, { data: member }] = await Promise.all([
       admin.from("outlets").select("name").eq("id", pay.outlet_id).maybeSingle(),
-      admin.from("members").select("full_name").eq("id", user.id).maybeSingle(),
+      guest ? Promise.resolve({ data: null }) : admin.from("members").select("full_name").eq("id", user!.id).maybeSingle(),
     ]);
+    const payer = guest
+      ? { email: pay.payer_email || undefined, mobile: pay.payer_phone?.replace(/\D/g, "") || undefined, name: pay.payer_name || "Guest" }
+      : { email: user!.email!, name: member?.full_name || user!.email!.split("@")[0] };
     const bill = await createBill({
       kind: "dinein",
       outlet: outlet?.name,
-      email: user.email,
-      name: member?.full_name || user.email.split("@")[0],
+      ...payer,
       amountSen: Math.round(Number(pay.amount) * 100),
       description: `Your share of the bill at ${outlet?.name ?? "the restaurant"}`,
       callbackUrl: `${origin}/api/pay/billplz/callback`,

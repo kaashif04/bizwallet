@@ -646,8 +646,8 @@ function CartReview({
     if (isDelivery) {
       if (!ds.quote) return setError(ds.quoting ? "Getting the delivery price. One moment." : ds.error ?? "Choose your delivery address first.");
       if (!ds.name.trim() || !phoneOk(ds.phone)) return setError("Add a name and phone number for the driver.");
-    } else if (guest && payNow && !phoneOk(phone))
-      return setError(pickup ? "Add your phone number to pay." : "Add your phone number to pay now, or choose Pay at counter.");
+    } else if (guest && payNow && (!name.trim() || !phoneOk(phone)))
+      return setError(pickup ? "Add your name and phone number to pay." : "Add your name and phone number to pay now, or choose Pay at counter.");
     setPlacing(true);
     setError(null);
     // A phone whose party has left this table: the page turns into "visit ended".
@@ -1166,6 +1166,16 @@ function CartReview({
             <p className="text-sm font-bold text-ink-800">Your details</p>
             {!payNow && <p className="text-xs text-ink-500">Optional when you pay at the counter.</p>}
             <input
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              maxLength={60}
+              autoComplete="name"
+              required={payNow}
+              placeholder={payNow ? "Name" : "Name (optional)"}
+              aria-label={payNow ? "Name (required to pay now)" : "Name (optional)"}
+              className="w-full rounded-xl bg-white px-4 py-3 text-base outline-none placeholder:text-ink-400"
+            />
+            <input
               value={phone}
               onChange={(e) => setPhone(e.target.value)}
               type="tel"
@@ -1174,15 +1184,6 @@ function CartReview({
               required={payNow}
               placeholder={payNow ? "Phone number" : "Phone number (optional)"}
               aria-label={payNow ? "Phone number (required to pay now)" : "Phone number (optional)"}
-              className="w-full rounded-xl bg-white px-4 py-3 text-base outline-none placeholder:text-ink-400"
-            />
-            <input
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              maxLength={60}
-              autoComplete="name"
-              placeholder="Name (optional)"
-              aria-label="Name (optional)"
               className="w-full rounded-xl bg-white px-4 py-3 text-base outline-none placeholder:text-ink-400"
             />
             <input

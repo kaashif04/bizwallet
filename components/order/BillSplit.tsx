@@ -6,15 +6,16 @@ import Link from "next/link";
 import { AnimatePresence, motion } from "framer-motion";
 import { createClient } from "@/lib/supabase/client";
 import { currencySymbol } from "@/lib/format";
-import { tableOrders, type BillShare, type TableBill } from "@/lib/guest-order";
+import { billClaims, loadContact, phoneOk, saveBillClaims, saveContact, tableOrders, type BillShare, type TableBill } from "@/lib/guest-order";
 import { useCart } from "./cart-context";
 
 const sym = currencySymbol("MYR");
 const money = (n: number) => `${sym}${Number(n).toFixed(2)}`;
 // Money is worked in whole sen: 45.10 * 100 is 4510.000000000001 in floating point.
 
-// The table's open bill. Everyone at the table sees everyone's orders. A signed-in
-// diner pays their own order, or, while nobody has paid anything, the whole table.
+// The table's open bill. Everyone at the table sees everyone's orders. A diner pays
+// their own order (signed out: with name and phone, points collected by signing in
+// within 12 hours), or, signed in and while nobody has paid anything, the whole table.
 // The server sets the amount; this only shows it. Every phone refreshes.
 export default function BillSplit({ token, canPay }: { token: string; canPay: boolean }) {
   const cart = useCart();
@@ -26,6 +27,11 @@ export default function BillSplit({ token, canPay }: { token: string; canPay: bo
   // "Pay for everyone" asks first: whose orders this pays for.
   const [confirmAll, setConfirmAll] = useState(false);
   const claimed = useRef(false);
+  const signedOut = useRef(false);
+  // Signed out "Pay my order": who is paying (Billplz needs it), filled from last time.
+  const [guestForm, setGuestForm] = useState(false);
+  const [form, setForm] = useState({ name: "", phone: "", email: "" });
+  const [earned, setEarned] = useState(0);
   const [arrival, setArrival] = useState<"paid" | "unpaid" | null>(null);
   // Paid after the bill was already settled at the counter: the restaurant refunds it.
   const [refund, setRefund] = useState<string | null>(null);
@@ -40,14 +46,24 @@ export default function BillSplit({ token, canPay }: { token: string; canPay: bo
     } catch {}
   };
 
-  const load = useCallback(
-    () =>
-      supabase.rpc("guest_table_bill", { p_token: token }).then(({ data, error }) => {
-        if (error) setError(error.message);
-        else setBill(data as TableBill);
-      }),
-    [supabase, token]
-  );
+  // Signed out, the bill can't tell which dishes are this phone's: guest_bill_mine
+  // works it out from this phone's orders (their claim tokens) and sets my_due.
+  const guestOrders = useCallback(() => tableOrders(token).map((o) => ({ id: o.id, claim_token: o.claimToken })), [token]);
+  const load = useCallback(async () => {
+    const orders = signedOut.current ? guestOrders() : [];
+    const [{ data, error }, mine] = await Promise.all([
+      supabase.rpc("guest_table_bill", { p_token: token }),
+      orders.length ? supabase.rpc("guest_bill_mine", { p_token: token, p_orders: orders }) : null,
+    ]);
+    if (error) return setError(error.message);
+    let b = data as TableBill;
+    const m = mine?.data as { open?: boolean; items: string[]; my_due: number; my_food: number; online_pay_min: number | null } | null | undefined;
+    if (b.open && m?.open) {
+      const ids = new Set(m.items);
+      b = { ...b, items: b.items.map((i) => ({ ...i, mine: i.mine || ids.has(i.id) })), my_due: m.my_due, my_food: m.my_food, online_pay_min: m.online_pay_min ?? b.online_pay_min };
+    }
+    setBill(b);
+  }, [supabase, token, guestOrders]);
 
   useEffect(() => {
     load();
@@ -55,7 +71,15 @@ export default function BillSplit({ token, canPay }: { token: string; canPay: bo
       .from("members")
       .select("id")
       .maybeSingle()
-      .then(({ data }) => setSignedIn(!!data));
+      .then(({ data }) => {
+        setSignedIn(!!data);
+        if (!data) {
+          signedOut.current = true;
+          load();
+        }
+      });
+    const c = loadContact();
+    if (c) setForm({ name: c.name ?? "", phone: c.mobile, email: c.email ?? "" });
     const qs = new URLSearchParams(window.location.search);
     const q = qs.get("paid");
     const r = qs.get("refund");
@@ -78,19 +102,29 @@ export default function BillSplit({ token, canPay }: { token: string; canPay: bo
     };
   }, [supabase, load, token]);
 
-  // Signed in: every round this phone ordered here (drinks first, food later, maybe before
+  // Signed in: payments this phone made signed out in the last 12 hours collect their
+  // points (one not finished yet is kept for next time). Then every round this phone ordered here (drinks first, food later, maybe before
   // signing in) becomes this member's, so "Pay my order" covers all of them. One at a time;
   // an order already claimed just says so, and the rest still go.
   useEffect(() => {
     if (signedIn !== true || claimed.current) return;
     claimed.current = true;
     (async () => {
+      let points = 0;
+      const keep = [];
+      for (const c of billClaims()) {
+        const { data, error } = await supabase.rpc("claim_bill_payment", { p_id: c.id, p_claim_token: c.claim });
+        if (!error) points += Number((data as { points?: number } | null)?.points ?? 0);
+        else if (/isn't finished yet/.test(error.message)) keep.push(c);
+      }
+      saveBillClaims(keep);
+      if (points > 0) setEarned(points);
       for (const o of tableOrders(token)) await supabase.rpc("claim_guest_order", { p_id: o.id, p_claim_token: o.claimToken });
       load();
     })();
   }, [signedIn, supabase, token, load]);
 
-  if (error || !bill) {
+  if (!bill) {
     return (
       <Shell title="Bill">
         {error ? <p role="alert" className="text-sm text-rose-700">{error}</p> : <div className="h-64 animate-pulse rounded-3xl bg-white" />}
@@ -118,6 +152,16 @@ export default function BillSplit({ token, canPay }: { token: string; canPay: bo
           <p className="mt-2 text-sm text-ink-500">
             {arrival === "paid" ? "Your payment closed the bill. Enjoy the rest of your day." : "Once you've ordered, your bill shows up here."}
           </p>
+          {arrival === "paid" && signedIn === false && (
+            <div className="mt-4">
+              <GuestPaid token={token} />
+            </div>
+          )}
+          {earned > 0 && (
+            <div className="mt-4">
+              <Earned n={earned} />
+            </div>
+          )}
           {arrival !== "paid" && (
             // Something already in the cart: open it, rather than starting over.
             <Link
@@ -165,6 +209,32 @@ export default function BillSplit({ token, canPay }: { token: string; canPay: bo
   const whoseText = others.length === 0 ? "your order" : `${mineToo ? "your order and " : ""}${list(others)} orders`;
   const pct = bill.total > 0 ? Math.min(100, ((bill.paid + (bill.paid_at_counter ?? 0)) / bill.total) * 100) : 0;
 
+  // Signed out "Pay my order": the server checks the details and the food minimum.
+  async function guestPay() {
+    const name = form.name.trim();
+    const phone = form.phone.trim();
+    const email = form.email.trim();
+    if (!name) return setError("Add your name to pay online.");
+    if (!phoneOk(phone)) return setError("Add your phone number to pay online.");
+    setPaying(true);
+    setError(null);
+    const { data, error } = await supabase.rpc("guest_bill_pay_start", {
+      p_token: token,
+      p_orders: guestOrders(),
+      p_contact: { name, phone, ...(email ? { email } : {}) },
+    });
+    if (error) {
+      setPaying(false);
+      setError(error.message);
+      return load();
+    }
+    saveContact({ mobile: phone, name, email: email || undefined });
+    const { id, claim_token } = data as { id: string; claim_token: string };
+    saveBillClaims([...billClaims().filter((c) => c.id !== id), { id, claim: claim_token, at: Date.now() }]);
+    remember(id);
+    await open(id);
+  }
+
   async function pay(share: BillShare) {
     setPaying(true);
     setError(null);
@@ -186,7 +256,8 @@ export default function BillSplit({ token, canPay }: { token: string; canPay: bo
     const res = await fetch("/api/pay/bill", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ payment_id: id, token, cancel }),
+      // A guest's payment is theirs by its claim token.
+      body: JSON.stringify({ payment_id: id, token, cancel, claim_token: billClaims().find((c) => c.id === id)?.claim }),
     });
     const body = await res.json().catch(() => ({}));
     if (body.url) return window.location.assign(body.url);
@@ -201,7 +272,7 @@ export default function BillSplit({ token, canPay }: { token: string; canPay: bo
   return (
     <Shell title={`Table ${bill.table}`} pad>
       <AnimatePresence>
-        {arrival && (
+        {arrival && !(arrival === "paid" && signedIn === false) && (
           <motion.p
             initial={{ opacity: 0, y: -6 }}
             animate={{ opacity: 1, y: 0 }}
@@ -217,6 +288,16 @@ export default function BillSplit({ token, canPay }: { token: string; canPay: bo
           </motion.p>
         )}
       </AnimatePresence>
+      {arrival === "paid" && signedIn === false && (
+        <div className="mb-4">
+          <GuestPaid token={token} />
+        </div>
+      )}
+      {earned > 0 && (
+        <div className="mb-4">
+          <Earned n={earned} />
+        </div>
+      )}
 
       {/* What's left */}
       <section className="rounded-3xl bg-white p-5">
@@ -303,7 +384,7 @@ export default function BillSplit({ token, canPay }: { token: string; canPay: bo
         </div>
       </section>
 
-      {error && <p role="alert" className="mt-4 rounded-2xl bg-rose-50 px-4 py-3 text-sm text-rose-700">{error}</p>}
+      {error && !guestForm && <p role="alert" className="mt-4 rounded-2xl bg-rose-50 px-4 py-3 text-sm text-rose-700">{error}</p>}
 
       {/* Pay, within thumb reach */}
       {bill.remaining > 0 && (
@@ -312,13 +393,72 @@ export default function BillSplit({ token, canPay }: { token: string; canPay: bo
             <p className="rounded-full bg-white py-4 text-center text-sm font-semibold text-ink-700 shadow-lg">
               Please pay at the counter. Tap Get the bill on the table page.
             </p>
-          ) : signedIn === false ? (
-            <Link
-              href={`/login?redirect=${encodeURIComponent(`/order/t/${token}/bill`)}`}
-              className="flex min-h-14 w-full items-center justify-center rounded-full bg-brand-600 px-4 text-center text-base font-bold text-on shadow-lg transition hover:brightness-95 active:scale-[0.97]"
+          ) : signedIn === false && guestForm ? (
+            <form
+              aria-label="Pay my order"
+              noValidate
+              onSubmit={(e) => {
+                e.preventDefault();
+                guestPay();
+              }}
+              className="space-y-2 rounded-3xl bg-white p-4 shadow-lg"
             >
-              Sign in to pay your order, or pay at the counter
-            </Link>
+              <p className="text-base font-bold text-ink-900">Who&apos;s paying?</p>
+              <input
+                value={form.name}
+                onChange={(e) => setForm({ ...form, name: e.target.value })}
+                maxLength={60}
+                autoComplete="name"
+                required
+                placeholder="Name"
+                aria-label="Name"
+                className="w-full rounded-xl bg-ink-50 px-4 py-3 text-base outline-none placeholder:text-ink-400"
+              />
+              <input
+                value={form.phone}
+                onChange={(e) => setForm({ ...form, phone: e.target.value })}
+                maxLength={20}
+                type="tel"
+                inputMode="tel"
+                autoComplete="tel"
+                required
+                placeholder="Phone number"
+                aria-label="Phone number"
+                className="w-full rounded-xl bg-ink-50 px-4 py-3 text-base outline-none placeholder:text-ink-400"
+              />
+              <input
+                value={form.email}
+                onChange={(e) => setForm({ ...form, email: e.target.value })}
+                maxLength={120}
+                type="email"
+                inputMode="email"
+                autoComplete="email"
+                placeholder="Email for the receipt (optional)"
+                aria-label="Email (optional)"
+                className="w-full rounded-xl bg-ink-50 px-4 py-3 text-base outline-none placeholder:text-ink-400"
+              />
+              {error && <p role="alert" className="rounded-2xl bg-rose-50 px-4 py-3 text-sm text-rose-700">{error}</p>}
+              <div className="flex gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setGuestForm(false);
+                    setError(null);
+                  }}
+                  disabled={paying}
+                  className="h-12 flex-1 rounded-full bg-white text-sm font-semibold text-ink-700 ring-1 ring-inset ring-ink-200 transition active:scale-95 disabled:opacity-50"
+                >
+                  Back
+                </button>
+                <button
+                  type="submit"
+                  disabled={paying}
+                  className="h-12 flex-[2] rounded-full bg-brand-600 text-sm font-bold text-on transition hover:brightness-95 active:scale-95 disabled:opacity-50"
+                >
+                  {paying ? "Opening payment…" : `Pay ${money(bill.my_due)}`}
+                </button>
+              </div>
+            </form>
           ) : confirmAll ? (
             <div role="dialog" aria-label="Pay for everyone" className="rounded-3xl bg-white p-4 shadow-lg">
               <p className="text-base font-bold text-ink-900">You&apos;re paying for {whoseText}</p>
@@ -352,7 +492,16 @@ export default function BillSplit({ token, canPay }: { token: string; canPay: bo
           ) : (
             <>
               {/* One payment for the whole table leads: one gateway fee instead of one per diner. */}
-              {canPayAll && (
+              {signedIn === false ? (
+                <Link
+                  href={`/login?redirect=${encodeURIComponent(`/order/t/${token}/bill`)}`}
+                  className={`flex min-h-14 w-full items-center justify-center rounded-full px-4 text-center text-base font-bold shadow-lg transition active:scale-[0.97] ${
+                    canPayMine ? "bg-white text-ink-800 ring-1 ring-inset ring-ink-200" : "bg-brand-600 text-on hover:brightness-95"
+                  }`}
+                >
+                  Sign in to pay for the whole table.
+                </Link>
+              ) : canPayAll && (
                 <button
                   type="button"
                   onClick={() => setConfirmAll(true)}
@@ -370,7 +519,7 @@ export default function BillSplit({ token, canPay }: { token: string; canPay: bo
               {canPayMine && (
                 <button
                   type="button"
-                  onClick={() => pay({ mode: "mine" })}
+                  onClick={() => (signedIn === false ? setGuestForm(true) : pay({ mode: "mine" }))}
                   disabled={paying || signedIn === null}
                   className={`h-14 w-full rounded-full text-base font-bold shadow-lg transition active:scale-[0.97] disabled:opacity-50 ${
                     canPayAll ? "bg-white text-ink-800 ring-1 ring-inset ring-ink-200" : "bg-brand-600 text-on hover:brightness-95"
@@ -384,6 +533,28 @@ export default function BillSplit({ token, canPay }: { token: string; canPay: bo
         </div>
       )}
     </Shell>
+  );
+}
+
+function GuestPaid({ token }: { token: string }) {
+  return (
+    <div className="rounded-2xl bg-emerald-50 px-4 py-3 text-left text-sm text-emerald-800">
+      <p>
+        Paid ✓. Sign in or create an account in the next 12 hours to collect your points for this payment. Next time, checkout is faster because your details
+        fill in.
+      </p>
+      <Link href={`/login?redirect=${encodeURIComponent(`/order/t/${token}/bill`)}`} className="mt-2 inline-flex h-10 items-center rounded-full bg-brand-600 px-4 font-bold text-on transition active:scale-95">
+        Sign in to collect points
+      </Link>
+    </div>
+  );
+}
+
+function Earned({ n }: { n: number }) {
+  return (
+    <p role="status" className="rounded-2xl bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-700">
+      You earned {n} points
+    </p>
   );
 }
 
