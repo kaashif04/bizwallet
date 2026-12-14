@@ -507,7 +507,7 @@ export default function GuestOrderStatusPage({ params }: { params: { id: string 
         <svg viewBox="0 0 16 16" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" aria-hidden="true">
           <path d="M8 3v10M3 8h10" />
         </svg>
-        {ended ? "Back to the menu" : order.paid ? "Order again" : "Order more"}
+        {ended ? "Back to the menu" : order.paid && !order.table_label ? "Order again" : "Order more"}
       </button>
         </>
       )}

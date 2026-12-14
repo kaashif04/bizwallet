@@ -648,6 +648,8 @@ function CartReview({
       if (!ds.name.trim() || !phoneOk(ds.phone)) return setError("Add a name and phone number for the driver.");
     } else if (guest && payNow && (!name.trim() || !phoneOk(phone)))
       return setError(pickup ? "Add your name and phone number to pay." : "Add your name and phone number to pay now, or choose Pay at counter.");
+    // Same check as the bill page's: a bad address would be saved and refill every form.
+    if (guest && email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) return setError("Check your email address.");
     setPlacing(true);
     setError(null);
     // A phone whose party has left this table: the page turns into "visit ended".
