@@ -8,6 +8,7 @@ import { createClient } from "@/lib/supabase/client";
 import { currencySymbol } from "@/lib/format";
 import {
   outletLogos,
+  retry,
   tableOrders,
   type GuestOrderStatus,
   type TableBill,
@@ -88,7 +89,7 @@ export default function TableHome({
 
   const load = useCallback(
     () =>
-      supabase.rpc("guest_table_home", { p_token: token }).then(({ data, error }) => {
+      retry(() => supabase.rpc("guest_table_home", { p_token: token })).then(({ data, error }) => {
         if (error) setError(error.message);
         else setHome(data as Home);
         return data as Home | null;

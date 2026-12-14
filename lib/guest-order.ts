@@ -451,3 +451,10 @@ export const plain = (m: string) => (/failed to fetch|load failed|networkerror/i
 // fetch for our /api routes that never throws: no signal answers 503 { error }, so a busy button comes back.
 export const safeFetch = (url: string, init?: RequestInit) =>
   fetch(url, init).catch(() => new Response(JSON.stringify({ error: NO_SIGNAL }), { status: 503, headers: { "Content-Type": "application/json" } }));
+
+// A busy database can cancel a guest's query (statement timeout, 57014) or a request can drop: ask once
+// more before telling them the restaurant or table doesn't exist. Our own refusals (P0001) are final.
+export async function retry<R extends { error: { code?: string } | null }>(call: () => PromiseLike<R>): Promise<R> {
+  const r = await call();
+  return r.error && r.error.code !== "P0001" ? call() : r;
+}

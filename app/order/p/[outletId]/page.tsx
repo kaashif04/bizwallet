@@ -5,7 +5,7 @@ import GuestOrder from "@/components/order/GuestOrder";
 import Preorder from "@/components/order/Preorder";
 import { billplzEnabled } from "@/lib/billplz";
 import { createClient } from "@/lib/supabase/server";
-import { pickupSlots, type GuestMenu } from "@/lib/guest-order";
+import { retry, pickupSlots, type GuestMenu } from "@/lib/guest-order";
 import { loadStore, orderingStatus } from "@/lib/hours";
 
 // Pickup pre-order (no table). Only works when the outlet enabled pickup in
@@ -33,7 +33,7 @@ export default async function PickupOrderPage({ params, searchParams }: { params
   const supabase = createClient();
   // A pre-order offer (?preorder=<offer id>, or /<store>/preorder: its first offer): its own page and cart.
   if (searchParams.preorder !== undefined) {
-    const { data } = await supabase.rpc("guest_get_menu", { p_outlet: params.outletId });
+    const { data } = await retry(() => supabase.rpc("guest_get_menu", { p_outlet: params.outletId }));
     return (
       <CartProvider storageKey={`bw_cart:pre:${params.outletId}`}>
         <Preorder outletId={params.outletId} offerId={searchParams.preorder || null} initialMenu={(data as GuestMenu | null) ?? null} />
@@ -41,7 +41,7 @@ export default async function PickupOrderPage({ params, searchParams }: { params
     );
   }
   const [{ data }, store] = await Promise.all([
-    supabase.rpc("guest_get_menu", { p_outlet: params.outletId }),
+    retry(() => supabase.rpc("guest_get_menu", { p_outlet: params.outletId })),
     loadStore(supabase, params.outletId),
   ]);
   // Closed now: browse, and order for a later pickup time if the branch takes them.

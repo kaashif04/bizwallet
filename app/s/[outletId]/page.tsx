@@ -5,7 +5,7 @@ import { billplzEnabled } from "@/lib/billplz";
 import { googleWalletEnabled } from "@/lib/google-wallet";
 import { currencySymbol } from "@/lib/format";
 import { DAYS, clock, klNow, openLabel, orderingStatus, type StoreHours } from "@/lib/hours";
-import { outletLogos, outletNames, pickupSlots, type Banner, type PickupOutlet } from "@/lib/guest-order";
+import { retry, outletLogos, outletNames, pickupSlots, type Banner, type PickupOutlet } from "@/lib/guest-order";
 import type { Place, Reward, Voucher } from "@/lib/places";
 import BranchLogo from "@/components/order/BranchLogo";
 import BannerCarousel from "@/components/order/BannerCarousel";
@@ -43,7 +43,7 @@ export default async function StorePage({
   const supabase = createClient();
   // Two rounds to the database, not seven: everything that only needs the store and the user goes in round two.
   const [{ data }, logos, { data: bannerData }, { data: dishData }, { data: auth }, { data: bookingCfg }, { data: deliveryInfo }, { data: dealData }, branchNames, { data: preorderData }] = await Promise.all([
-    supabase.rpc("guest_store", { p_outlet: params.outletId }),
+    retry(() => supabase.rpc("guest_store", { p_outlet: params.outletId })),
     outletLogos(supabase),
     supabase.rpc("wallet_banners", { p_outlet: params.outletId }),
     supabase.rpc("guest_store_dishes", { p_outlet: params.outletId }),

@@ -10,7 +10,7 @@ import { currencySymbol } from "@/lib/format";
 import { pickSummary, type MenuItem } from "@/lib/order-types";
 import type { VariantGroup } from "@/lib/menu-variants";
 import DishNote from "./DishNote";
-import { plain, safeFetch, guestLabel, loadContact, outletLogos, phoneOk, saveClaimToken, saveContact, toMenu, toOrderItem, type Banner, type GuestMenu, type PickupOutlet } from "@/lib/guest-order";
+import { retry, plain, safeFetch, guestLabel, loadContact, outletLogos, phoneOk, saveClaimToken, saveContact, toMenu, toOrderItem, type Banner, type GuestMenu, type PickupOutlet } from "@/lib/guest-order";
 import type { AccountState } from "./AccountChip";
 import { rememberPlace } from "@/lib/place";
 import { storeNames } from "@/lib/places";
@@ -115,7 +115,7 @@ export default function GuestOrder(
   useEffect(() => {
     (props.initialMenu
       ? Promise.resolve({ data: props.initialMenu, error: null })
-      : supabase.rpc("guest_get_menu", props.token ? { p_token: props.token } : { p_outlet: props.outletId })
+      : retry(() => supabase.rpc("guest_get_menu", props.token ? { p_token: props.token } : { p_outlet: props.outletId }))
     ).then(({ data, error }) => {
         // Only BizEazy POS's own messages (raise exception -> P0001) are meant for guests; never a raw database error.
         if (error) return setLoadError(error.code === "P0001" ? error.message : "We can't find this restaurant. Check the link, or ask the staff for a new one.");
