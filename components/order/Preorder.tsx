@@ -222,7 +222,7 @@ export default function Preorder({ outletId, offerId, initialMenu }: { outletId:
             {/* 1 Pick a day */}
             <section ref={(el) => void (steps.current[0] = el)} className="scroll-mt-6">
               <Step n={1}>Pick a day</Step>
-              <div className="-mx-5 flex snap-x gap-2 overflow-x-auto px-5 pb-1" role="radiogroup" aria-label="Day">
+              <div className="-mx-5 flex snap-x gap-2 overflow-x-auto overflow-y-hidden overscroll-x-contain px-5 pb-1" role="radiogroup" aria-label="Day">
                 {offer.days.map((d) => {
                   const off = full(d);
                   const on = date === d.date;

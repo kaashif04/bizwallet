@@ -56,7 +56,7 @@ function DishRail({ title, dishes, href, mine }: { title: string; dishes: Dish[]
           }))}
         />
       ) : (
-        <ul className="-mx-4 flex snap-x snap-mandatory scroll-px-4 gap-3 overflow-x-auto px-4 pb-1 [scrollbar-width:none]">
+        <ul className="-mx-4 flex snap-x snap-mandatory scroll-px-4 gap-3 overflow-x-auto overflow-y-hidden overscroll-x-contain px-4 pb-1 [scrollbar-width:none]">
           {dishes.map((d) => {
             const card = (
               <>

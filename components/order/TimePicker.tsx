@@ -33,7 +33,7 @@ export const chip = (on: boolean, page = false) =>
 // Days as underline tabs (like the menu's), so they read as "which day", not as another pick.
 export function DayTabs({ days, value, onPick, id }: { days: { key: string; label: string }[]; value: string; onPick: (key: string) => void; id: string }) {
   return (
-    <div className="-mx-5 flex overflow-x-auto border-b border-ink-200 px-5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+    <div className="-mx-5 flex overflow-x-auto overflow-y-hidden overscroll-x-contain border-b border-ink-200 px-5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
       {days.map((d) => (
         <button
           key={d.key}

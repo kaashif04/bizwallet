@@ -470,7 +470,7 @@ function CategoryBar({
           <div
             role="tablist"
             aria-label="Menus"
-            className="mx-4 mb-3 flex overflow-x-auto border-b border-ink-200 min-[360px]:mx-5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+            className="mx-4 mb-3 flex overflow-x-auto overflow-y-hidden overscroll-x-contain border-b border-ink-200 min-[360px]:mx-5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
           >
             {groups.map((g) => (
               <button
@@ -499,7 +499,7 @@ function CategoryBar({
           </div>
         )}
 
-        <div ref={tray} className="mx-5 mb-3 overflow-x-auto rounded-full bg-white p-1.5 shadow-sm [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        <div ref={tray} className="mx-5 mb-3 overflow-x-auto overflow-y-hidden overscroll-x-contain rounded-full bg-white p-1.5 shadow-sm [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           <div className="relative flex w-max gap-1.5">
             <span
               ref={pill}

@@ -210,7 +210,7 @@ export default function BookFlow({ outletId }: { outletId?: string }) {
           <section className="mt-6 space-y-6">
             <div>
               <h2 className="mb-2 text-xs font-semibold text-ink-500">Guests</h2>
-              <div className="-mx-5 flex gap-2 overflow-x-auto px-5 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+              <div className="-mx-5 flex gap-2 overflow-x-auto overflow-y-hidden overscroll-x-contain px-5 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
                 {range(picked.cfg.min_party, picked.cfg.max_party).map((n) => (
                   <button key={n} type="button" aria-pressed={party === n} aria-label={`${n} guest${n > 1 ? "s" : ""}`} onClick={() => setParty(n)} className={`${chip(party === n, true)} w-12 shrink-0`}>
                     {n}

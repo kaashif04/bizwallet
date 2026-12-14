@@ -30,7 +30,7 @@ export default function DealsRow({
   return (
     <section>
       <SectionTitle>Deals</SectionTitle>
-      <ul className="-mx-4 flex snap-x snap-mandatory scroll-px-4 gap-3 overflow-x-auto px-4 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+      <ul className="-mx-4 flex snap-x snap-mandatory scroll-px-4 gap-3 overflow-x-auto overflow-y-hidden overscroll-x-contain px-4 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {deals.map((d) => {
           const dish = d.menu_item_id ? d.items.find((i) => i.id === d.menu_item_id) ?? d.items[0] : null;
           // A category deal leads with its cheapest dish (and a photo, if any has one).

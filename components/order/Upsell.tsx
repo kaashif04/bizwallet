@@ -102,7 +102,7 @@ export function CartUpsell({ items, currency, onAdd }: { items: MenuItem[]; curr
   return (
     <section className="mt-5">
       <h3 className="mb-2 text-base font-bold text-ink-900">Complete your meal</h3>
-      <div className="-mx-5 flex gap-2.5 overflow-x-auto px-5 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+      <div className="-mx-5 flex gap-2.5 overflow-x-auto overflow-y-hidden overscroll-x-contain px-5 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {shown.map((item) => {
           const added = lines.some((l) => l.item.id === item.id);
           return (

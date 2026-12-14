@@ -35,7 +35,7 @@ export default function ChartRows({
   const thumbs = rows.some((r) => r.image);
   const row = `flex min-h-16 w-full items-center gap-3 py-2.5 pl-3.5 text-left transition active:bg-ink-50 ${onAdd ? "pr-1" : "pr-4"}`;
   return (
-    <div className={`flex snap-x snap-mandatory items-start gap-3 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden ${bleed}`}>
+    <div className={`flex snap-x snap-mandatory items-start gap-3 overflow-x-auto overflow-y-hidden overscroll-x-contain pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden ${bleed}`}>
       {cols.map((col, c) => (
         <div key={c} className={`shrink-0 snap-start overflow-hidden rounded-2xl bg-white shadow-sm ${cols.length > 1 ? "w-[85%]" : "w-full"}`}>
           {col[0].group && <h3 className="truncate px-3.5 pb-1 pt-3 text-xs font-bold uppercase tracking-wide text-ink-500">{col[0].group}</h3>}
