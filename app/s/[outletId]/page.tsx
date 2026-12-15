@@ -42,7 +42,7 @@ export default async function StorePage({
   if (!/^[0-9a-f-]{36}$/i.test(params.outletId)) notFound();
   const supabase = createClient();
   // Two rounds to the database, not seven: everything that only needs the store and the user goes in round two.
-  const [{ data }, logos, { data: bannerData }, { data: dishData }, { data: auth }, { data: bookingCfg }, { data: deliveryInfo }, { data: dealData }, branchNames, { data: preorderData }] = await Promise.all([
+  const [{ data }, logos, { data: bannerData }, { data: dishData }, { data: auth }, { data: bookingCfg }, { data: deliveryInfo }, { data: dealData }, branchNames, { data: preorderData }, { data: menuData }] = await Promise.all([
     retry(() => supabase.rpc("guest_store", { p_outlet: params.outletId })),
     outletLogos(supabase),
     supabase.rpc("wallet_banners", { p_outlet: params.outletId }),
@@ -53,10 +53,15 @@ export default async function StorePage({
     supabase.rpc("wallet_deals", { p_outlet: params.outletId }),
     outletNames(supabase),
     supabase.rpc("guest_preorder_offers", { p_outlet: params.outletId }), // [] = none open
+    supabase.rpc("guest_get_menu", { p_outlet: params.outletId }), // what pickup can really order
   ]);
   const store = data as Store | null;
   if (!store) notFound();
-  const dishes = (dishData ?? { popular: [], mine: [] }) as { popular: Dish[]; mine: Dish[] };
+  const raw = (dishData ?? { popular: [], mine: [] }) as { popular: Dish[]; mine: Dish[] };
+  // The rails come from sales history, which includes counter-only sections (Sayur A1...). Keep what pickup's menu offers.
+  const orderable = new Set(((menuData as { items?: { id: string }[] } | null)?.items ?? []).map((i) => i.id));
+  const ok = (d: Dish) => !orderable.size || orderable.has(d.id); // menu failed to load: show as before
+  const dishes = { popular: raw.popular.filter(ok), mine: raw.mine.filter(ok) };
 
   const canPickup = store.pickup && billplzEnabled();
   const canDeliver = canPickup && !!deliveryInfo;
