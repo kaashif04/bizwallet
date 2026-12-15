@@ -607,6 +607,25 @@ function CartReview({
     modifier_ids: l.selections.map((s) => s.modifierId),
   }));
 
+  // Pickup now: how long this cart takes, by kitchen station and how busy it is (a teh tarik isn't 20 min).
+  const [eta, setEta] = useState<number | null>(null);
+  const etaKey = pickup ? JSON.stringify(quoteItems.map(({ menu_item_id, quantity }) => [menu_item_id, quantity])) : "";
+  useEffect(() => {
+    if (!etaKey || etaKey === "[]") return;
+    const t = window.setTimeout(() => {
+      safeFetch("/api/order/eta", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ outlet_id: menu.outlet.id, items: (JSON.parse(etaKey) as [string, number][]).map(([menu_item_id, quantity]) => ({ menu_item_id, quantity })) }),
+      })
+        .then((r) => r.json())
+        .then((b) => typeof b.minutes === "number" && setEta(b.minutes))
+        .catch(() => {});
+    }, 400);
+    return () => window.clearTimeout(t);
+  }, [etaKey, menu.outlet.id]);
+  const readyIn = eta ?? prepMinutes;
+
   // Promo code, for orders paid here (at the counter, staff apply it). The server
   // prices it exactly as the POS will (discount before service charge and SST).
   type Quote = { code: string; label: string; subtotal: number; discount: number; service: number; sst: number; total: number };
@@ -848,7 +867,7 @@ function CartReview({
         )}
 
         {isDelivery && <DeliveryAddress outletId={menu.outlet.id} info={delivery!} value={ds} onChange={setDs} />}
-        {pickup && !isDelivery && <PickupTime outletId={menu.outlet.id} value={pickupAt} onChange={setPickupAt} refresh={slotsRefresh} closed={!!closed} prepMinutes={prepMinutes} />}
+        {pickup && !isDelivery && <PickupTime outletId={menu.outlet.id} value={pickupAt} onChange={setPickupAt} refresh={slotsRefresh} closed={!!closed} prepMinutes={readyIn} />}
         <ul className="mt-3 divide-y divide-slate-100">
           {cart.lines.map((l) => (
             <li key={l.lineId} className="flex items-start gap-3 py-3">
@@ -1140,8 +1159,8 @@ function CartReview({
             : pickup
             ? pickupAt
               ? "Paid now. The kitchen starts it shortly before your pickup time."
-              : prepMinutes
-                ? `Paid before it's made. Ready in about ${prepMinutes} min once you've paid.`
+              : readyIn
+                ? `Paid before it's made. Ready in about ${readyIn} min once you've paid.`
                 : "Paid before it's made. The kitchen starts once you've paid."
             : payNow
               ? "Pay now and you can leave when you're done eating."

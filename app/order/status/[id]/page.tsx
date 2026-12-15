@@ -10,7 +10,6 @@ import { pickupLabel } from "@/components/order/PickupTime";
 import HomeButton from "@/components/order/HomeButton";
 import StatusOrb, { type OrbStage } from "@/components/order/StatusOrb";
 import AnimatedNumber from "@/components/customer/AnimatedNumber";
-import { loadStore } from "@/lib/hours";
 import { dayLabel, windowLabel } from "@/lib/preorder";
 import { plain, safeFetch, loadClaimToken, loadContact, loadMenuPath, loadOrderPoints, phoneOk, saveContact, type GuestContact, type GuestOrderStatus } from "@/lib/guest-order";
 
@@ -58,12 +57,7 @@ export default function GuestOrderStatusPage({ params }: { params: { id: string 
   const claimTried = useRef(false);
 
   const [menuPath, setMenuPath] = useState<string | null>(null);
-  // Pickup: the restaurant's usual prep time, for "Ready in about 20 min".
-  const [prep, setPrep] = useState<number | null>(null);
   const pickupOutlet = menuPath?.match(/^\/order\/p\/([0-9a-f-]{36})/)?.[1];
-  useEffect(() => {
-    if (pickupOutlet) loadStore(supabase, pickupOutlet).then((s) => setPrep(s?.prep_minutes ?? null));
-  }, [supabase, pickupOutlet]);
   // Arrived from placing (?placed=1) or from the bank (?paid=1|0).
   const [arrival, setArrival] = useState<"placed" | "paid" | "unpaid" | null>(null);
   const [paying, setPaying] = useState(false);
@@ -176,7 +170,9 @@ export default function GuestOrderStatusPage({ params }: { params: { id: string 
   const ended = order?.status === "rejected" || order?.status === "cancelled";
   const done =
     ended ||
-    (order?.paid && order.member_linked && ["ready", "served"].includes(order.kitchen_status ?? "") &&
+    (order?.paid && order.member_linked &&
+      // a pickup keeps going until the counter marks it collected; a table order ends at ready
+      (order.kitchen_status === "served" || (!!order.table_label && order.kitchen_status === "ready")) &&
       // a delivery keeps following the driver until it arrives
       (!order.delivery || ["completed", "cancelled"].includes(order.delivery.status)));
   useEffect(() => {
@@ -204,8 +200,9 @@ export default function GuestOrderStatusPage({ params }: { params: { id: string 
   }, [supabase, params.id, refundOwed]);
 
   const step = order ? stepOf(order) : -1;
+  const isReady = order?.kitchen_status === "ready";
   useEffect(() => {
-    if (step !== 2) return;
+    if (!isReady) return;
     navigator.vibrate?.([30, 60, 30]);
     // Seen from another tab or the app switcher too.
     const was = document.title;
@@ -213,7 +210,24 @@ export default function GuestOrderStatusPage({ params }: { params: { id: string 
     return () => {
       document.title = was;
     };
-  }, [step]);
+  }, [isReady]);
+
+  // Pickup: when it should be ready, by what's in it and how busy the kitchen is (/api/order/eta).
+  const [readyBy, setReadyBy] = useState<number | null>(null);
+  const timing = !!order?.paid && order.status === "accepted" && !order.table_label && !order.delivery && !order.pickup_at &&
+    ["queued", "preparing"].includes(order.kitchen_status ?? "queued");
+  useEffect(() => {
+    if (!timing || !claimToken) return;
+    safeFetch("/api/order/eta", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ order_id: params.id, claim_token: claimToken }),
+    })
+      .then((r) => r.json())
+      .then((b) => b.ready_by && setReadyBy(new Date(b.ready_by).getTime()))
+      .catch(() => {});
+  }, [timing, claimToken, params.id]);
+  const minsLeft = readyBy === null ? null : Math.ceil((readyBy - Date.now()) / 60_000);
 
   // Signed in (e.g. just came back from sign-up) but the order isn't linked
   // yet: claim it so the bill earns points.
@@ -284,7 +298,7 @@ export default function GuestOrderStatusPage({ params }: { params: { id: string 
           ? order.delivery
             ? order.delivery.own ? "Ready. Our rider is heading out soon." : "Ready. Your driver picks it up soon."
             : "Ready. Collect it at the counter."
-          : order.kitchen_marks_ready === false && order.kitchen_status === "served"
+          : order.kitchen_marks_ready === false && order.kitchen_status === "served" && (order.table_label || order.delivery)
             ? "Completed"
             : STEPS[order.kitchen_status ?? "queued"];
   const stage: OrbStage =
@@ -416,9 +430,10 @@ export default function GuestOrderStatusPage({ params }: { params: { id: string 
       {!ended && (
         <Track
           // A delivery's last step is the driver on the way (from Lalamove), not a counter collection.
-          third={order.kitchen_marks_ready === false ? "Completed" : "Ready"}
+          // A pickup whose kitchen doesn't mark ready goes straight from Preparing to Collected.
+          third={order.kitchen_marks_ready !== false ? "Ready" : order.table_label || order.delivery ? "Completed" : "Collected"}
           step={order.delivery && ["picked_up", "completed"].includes(order.delivery.status) ? 3 : step}
-          last={order.table_label ? null : order.delivery ? "On the way" : "Collected"}
+          last={order.table_label || (order.kitchen_marks_ready === false && !order.delivery) ? null : order.delivery ? "On the way" : "Collected"}
         />
       )}
       {order.delivery && order.paid && (
@@ -487,9 +502,15 @@ export default function GuestOrderStatusPage({ params }: { params: { id: string 
                   ? "Paid. Your food comes to your table, and you can leave when you're done."
                   : order.delivery
                     ? order.delivery.own ? "Paid. Our own rider brings it to you." : "Paid. A Lalamove driver brings it to you."
-                    : prep && !order.pickup_at && order.kitchen_status !== "ready"
-                      ? `Paid. Ready in about ${prep} min. Collect it at the counter.`
-                      : "Paid. Collect it at the counter when it's ready."
+                    : order.kitchen_status === "served"
+                      ? "Paid and collected. Thank you!"
+                      : order.kitchen_status === "ready"
+                        ? "Paid. It's ready at the counter."
+                        : timing && minsLeft !== null
+                          ? minsLeft > 1
+                            ? `Paid. Ready in about ${minsLeft} min. Collect it at the counter.`
+                            : "Paid. Almost ready. Collect it at the counter."
+                          : "Paid. Collect it at the counter when it's ready."
                 : "Pay at the counter when you're done."}
           </span>
         </p>
