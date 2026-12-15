@@ -1,9 +1,10 @@
-import { createHmac } from "crypto";
+import { createHmac, timingSafeEqual } from "crypto";
 
 // Billplz (FPX online banking) for prepaid pickup orders. SERVER-ONLY.
-// Env: BILLPLZ_API_KEY, BILLPLZ_COLLECTION_ID, BILLPLZ_SANDBOX=1 for testing.
-// We never trust what the browser or a callback says about payment: every
-// check re-reads the bill from Billplz with our secret key.
+// Env: BILLPLZ_API_KEY, BILLPLZ_COLLECTION_ID, BILLPLZ_SANDBOX=1 for testing,
+// BILLPLZ_X_SIGNATURE_KEY to trust Billplz's signed callback/redirect.
+// We never trust what the browser or a callback says about payment unless Billplz
+// signed it; otherwise we re-read the bill from Billplz with our secret key.
 
 export type Bill = {
   id: string;
@@ -67,7 +68,46 @@ export function createBill(p: {
 
 export const getBill = (id: string) => call(`/bills/${encodeURIComponent(id)}`);
 
-// Kills an unpaid bill so it can never be paid later. Throws if Billplz refuses (e.g. it was paid).
+// What Billplz's callback (POST form) or redirect (billplz[...] query) says about a bill, if its
+// X Signature checks out: HMAC-SHA256 over every field but x_signature as key+value (a redirect's
+// "billplz[id]" counts as "billplzid"), sorted case-insensitively, joined by "|". null = not signed.
+// A redirect doesn't say how much was paid (paidSen undefined).
+export type SignedBill = { id: string; paid: boolean; paidSen?: number };
+export function signedBill(fields: Iterable<[string, string]>, key = process.env.BILLPLZ_X_SIGNATURE_KEY): SignedBill | null {
+  if (!key) return null;
+  const f = new Map<string, string>();
+  for (const [k, v] of fields) if (typeof v === "string") f.set(k.replace(/[[\]]/g, ""), v);
+  const redirect = f.has("billplzid");
+  const pre = redirect ? "billplz" : "";
+  const sig = f.get(pre + "x_signature");
+  const id = f.get(pre + "id");
+  if (!sig || !id) return null;
+  const source = [...f]
+    .filter(([k]) => k !== pre + "x_signature" && (!redirect || k.startsWith("billplz")))
+    .map(([k, v]) => k + v)
+    .sort((a, b) => (a.toLowerCase() < b.toLowerCase() ? -1 : a.toLowerCase() > b.toLowerCase() ? 1 : 0))
+    .join("|");
+  const want = Buffer.from(createHmac("sha256", key).update(source).digest("hex"));
+  const got = Buffer.from(sig.toLowerCase());
+  if (want.length !== got.length || !timingSafeEqual(want, got)) {
+    console.warn(`Billplz X Signature didn't match for bill ${id}; looking it up instead`);
+    return null;
+  }
+  const paid = f.get(pre + "paid") === "true";
+  const amount = f.get("paid_amount");
+  return { id, paid, paidSen: !redirect && amount && /^\d+$/.test(amount) ? Number(amount) : undefined };
+}
+
+// Is the bill paid, and how much (sen)? Uses what Billplz signed when that answers it, and only
+// otherwise looks the bill up: Billplz rate-limits lookups (100, or 10, per 5 minutes per account).
+export async function billState(id: string, signed?: SignedBill | null): Promise<{ paid: boolean; paidSen: number }> {
+  if (signed?.id === id && (!signed.paid || signed.paidSen !== undefined)) return { paid: signed.paid, paidSen: signed.paidSen ?? 0 };
+  const b = await getBill(id);
+  return { paid: b.paid, paidSen: b.paid_amount };
+}
+
+// Kills an unpaid bill. Throws if Billplz refuses (e.g. it was paid). A deleted bill still comes
+// back as paid if the customer finishes paying on a page they already had open: the DB handles that.
 export const deleteBill = (id: string) => call(`/bills/${encodeURIComponent(id)}`, { method: "DELETE" });
 
 // ---- Payment Orders (v5): paying refunds out to a bank account. Signed with the X Signature key. ----

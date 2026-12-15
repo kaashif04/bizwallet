@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { signedBill } from "@/lib/billplz";
 import { cancelBillPayment, confirmBill } from "@/lib/pickup-payment";
 
 // The customer comes back from Billplz here after paying for an order or a
@@ -7,7 +8,7 @@ import { cancelBillPayment, confirmBill } from "@/lib/pickup-payment";
 export async function GET(request: Request) {
   const url = new URL(request.url);
   const bill = url.searchParams.get("billplz[id]");
-  const result = bill ? await confirmBill(bill).catch(() => null) : null;
+  const result = bill ? await confirmBill(bill, signedBill(url.searchParams)).catch(() => null) : null;
   let paid = result?.paid ? 1 : 0;
 
   const table = url.searchParams.get("table") ?? "";

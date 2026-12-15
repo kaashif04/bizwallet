@@ -1,18 +1,18 @@
 import { createAdminClient } from "@/lib/supabase/admin";
-import { deleteBill, getBill } from "@/lib/billplz";
+import { billState, deleteBill, type SignedBill } from "@/lib/billplz";
 
-// Re-read the bill from Billplz and, if it's paid, settle what it was for: a
+// Check the bill (signed: what Billplz's callback/redirect said) and, if it's paid, settle what it was for: a
 // share of a table bill, or an order (released to the POS). Safe to call any
 // number of times (callback and redirect both do).
 // refundToken: a share paid after staff had already closed the bill; the guest is owed it back.
-export async function confirmBill(billId: string): Promise<{ paid: boolean; refundToken?: string }> {
-  const bill = await getBill(billId);
+export async function confirmBill(billId: string, signed?: SignedBill | null): Promise<{ paid: boolean; refundToken?: string }> {
+  const bill = await billState(billId, signed);
   if (!bill.paid) return { paid: false };
   const admin = createAdminClient();
-  const { data: share } = await admin.from("wallet_bill_payments").select("id").eq("payment_ref", bill.id).maybeSingle();
+  const { data: share } = await admin.from("wallet_bill_payments").select("id").eq("payment_ref", billId).maybeSingle();
   const { data, error } = await admin.rpc(share ? "wallet_confirm_bill_payment" : "wallet_confirm_order_payment", {
-    p_ref: bill.id,
-    p_paid: bill.paid_amount / 100,
+    p_ref: billId,
+    p_paid: bill.paidSen / 100,
   });
   if (error) throw new Error(error.message);
   const refund = share && data?.refund_due && typeof data.refund_token === "string" ? data.refund_token : undefined;
