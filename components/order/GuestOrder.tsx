@@ -1135,7 +1135,7 @@ function CartReview({
           {shown.total === null && `${charges.join(" and ")} added to the total. `}
           {isDelivery
             ? ds.quote?.own
-              ? "Paid now. Our own rider brings it once the kitchen has it ready."
+              ? "Paid now. Our rider heads out the moment it's ready."
               : "Paid now. We book a Lalamove driver as soon as the kitchen has your order."
             : pickup
             ? pickupAt
