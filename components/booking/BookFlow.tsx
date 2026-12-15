@@ -10,13 +10,14 @@ import {
   type SavedBooking,
   bookingMoney,
   depositFor,
+  freeCancelUntil,
   klDateTime,
   klToday,
   rememberBooking,
   savedBookings,
 } from "@/lib/booking";
 
-type Outlet = { id: string; name: string; address: string | null };
+type Outlet = { id: string; name: string; address: string | null; company?: string | null };
 type Picked = { outlet: Outlet; cfg: BookingConfig };
 type Step = "outlet" | "when" | "details";
 
@@ -42,13 +43,15 @@ export default function BookFlow({ outletId }: { outletId?: string }) {
   const [mine, setMine] = useState<SavedBooking[]>([]);
 
   useEffect(() => {
-    setMine(savedBookings());
+    // Upcoming ones only: a booking more than a day past is done with.
+    setMine(savedBookings().filter((b) => Date.parse(b.when) > Date.now() - 86_400_000));
     (async () => {
       const { data } = await supabase.rpc("guest_list_outlets");
       const list = (data ?? []) as Outlet[];
       const cfgs = await Promise.all(list.map(async (o) => ({ outlet: o, cfg: (await supabase.rpc("booking_config", { p_outlet: o.id })).data as BookingConfig | null })));
       const on = cfgs.filter((x): x is Picked => !!x.cfg?.enabled);
-      setOpen(on);
+      // ponytail: test companies are named "ZZ ..." (ZZ Probe); reachable by link, never listed. A real flag if BizPos adds one.
+      setOpen(on.filter((x) => !/^zz\b/i.test(x.outlet.company ?? "")));
       const one = outletId ? on.find((x) => x.outlet.id === outletId) : undefined;
       if (one) choose(one, true);
     })();
@@ -178,7 +181,11 @@ export default function BookFlow({ outletId }: { outletId?: string }) {
                             {klDateTime(b.when)} · {b.party} guest{b.party > 1 ? "s" : ""}
                           </span>
                         </span>
-                        <span className="shrink-0 font-bold text-brand-700">View ›</span>
+                        {b.status === "cancelled" || b.status === "expired" ? (
+                          <span className="shrink-0 text-ink-500">{b.status === "cancelled" ? "Cancelled" : "Released"}</span>
+                        ) : (
+                          <span className="shrink-0 font-bold text-brand-700">View ›</span>
+                        )}
                       </Link>
                     </li>
                   ))}
@@ -245,12 +252,15 @@ export default function BookFlow({ outletId }: { outletId?: string }) {
 
         {step === "details" && picked && slot && (
           <section className="mt-6 space-y-4">
-            <div className="rounded-2xl bg-white p-4 text-sm text-slate-700">
-              <p className="font-bold text-slate-900">{klDateTime(slot)}</p>
-              <p className="mt-0.5">
-                {party} guest{party > 1 ? "s" : ""}
-              </p>
-            </div>
+            <button type="button" onClick={back} className="flex w-full items-center justify-between gap-3 rounded-2xl bg-white p-4 text-left text-sm text-slate-700 transition hover:bg-brand-50">
+              <span>
+                <span className="block font-bold text-slate-900">{klDateTime(slot)}</span>
+                <span className="mt-0.5 block">
+                  {party} guest{party > 1 ? "s" : ""}
+                </span>
+              </span>
+              <span className="shrink-0 font-bold text-brand-700">Change</span>
+            </button>
             <div className="space-y-3 rounded-2xl bg-white p-4">
               <Field label="Name" value={name} onChange={setName} autoComplete="name" />
               <Field label="Phone" value={phone} onChange={setPhone} type="tel" autoComplete="tel" placeholder="e.g. 012 345 6789" />
@@ -263,12 +273,20 @@ export default function BookFlow({ outletId }: { outletId?: string }) {
                   <p className="font-bold text-slate-900">
                     Deposit {bookingMoney(depositFor(picked.cfg, party))}
                   </p>
-                  <p className="mt-1 text-slate-600">{picked.cfg.policy_text}</p>
+                  <p className="mt-1">Comes off your bill when you dine.</p>
+                  {Date.parse(freeCancelUntil(picked.cfg, slot)) > Date.now() ? (
+                    <p className="mt-1">Free cancellation until {klDateTime(freeCancelUntil(picked.cfg, slot))}.</p>
+                  ) : (
+                    // Inside the free-cancel window already: say so before they pay, not after.
+                    <p className="mt-2 rounded-xl bg-amber-50 px-3 py-2.5 font-semibold text-amber-800">
+                      This is less than {picked.cfg.free_cancel_hours} hours away, so the deposit can&apos;t be refunded if you cancel.
+                    </p>
+                  )}
+                  <p className="mt-3 text-xs leading-relaxed text-slate-500">{picked.cfg.policy_text} SST and service charge are worked out on the full bill.</p>
                 </>
               ) : (
                 <p className="text-slate-600">No deposit needed. {picked.cfg.policy_text}</p>
               )}
-              <p className="mt-2 text-xs text-slate-500">The deposit counts toward your bill when you dine. SST and service charge are calculated on the full bill.</p>
             </div>
 
             {error && (

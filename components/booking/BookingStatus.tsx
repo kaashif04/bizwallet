@@ -8,7 +8,7 @@ import { type Booking, type BookingConfig, bookingMoney, forgetBooking, klDateTi
 
 // One booking, by its link. Shows the code and details, takes the deposit if it's still due,
 // and cancels with the refund rule spelled out first.
-export default function BookingStatus({ token, justPaid }: { token: string; justPaid: boolean }) {
+export default function BookingStatus({ token, justPaid, payFailed }: { token: string; justPaid: boolean; payFailed?: boolean }) {
   const [supabase] = useState(() => createClient());
   const [b, setB] = useState<Booking | null>(null);
   const [cfg, setCfg] = useState<BookingConfig | null>(null);
@@ -29,7 +29,7 @@ export default function BookingStatus({ token, justPaid }: { token: string; just
     }
     const bk = data as Booking;
     setB(bk);
-    rememberBooking({ token, code: bk.code, outlet: bk.outlet.name, when: bk.when, party: bk.party });
+    rememberBooking({ token, code: bk.code, outlet: bk.outlet.name, when: bk.when, party: bk.party, status: bk.status });
   }, [supabase, token]);
 
   useEffect(() => {
@@ -58,15 +58,16 @@ export default function BookingStatus({ token, justPaid }: { token: string; just
     return () => clearInterval(t);
   }, [awaiting]);
 
-  // Back from Billplz: the callback may land a few seconds after the redirect. Poll for a while.
+  // Back from Billplz: the callback may land a few seconds after the redirect (also after a
+  // "failed" return, in case the bank only answered late). Poll for a while.
   useEffect(() => {
-    if (!justPaid || !awaiting || polls >= 10) return;
+    if (!(justPaid || payFailed) || !awaiting || polls >= 10) return;
     const t = setTimeout(async () => {
       await load();
       setPolls((p) => p + 1);
     }, 2000);
     return () => clearTimeout(t);
-  }, [justPaid, awaiting, polls, load]);
+  }, [justPaid, payFailed, awaiting, polls, load]);
 
   async function pay() {
     setBusy(true);
@@ -94,7 +95,9 @@ export default function BookingStatus({ token, justPaid }: { token: string; just
     setBusy(false);
     if (error || !data) return setError(error?.message ?? "Couldn't cancel. Please try again.");
     setConfirming(false);
-    setB(data as Booking);
+    const bk = data as Booking;
+    setB(bk);
+    rememberBooking({ token, code: bk.code, outlet: bk.outlet.name, when: bk.when, party: bk.party, status: bk.status });
   }
 
   if (missing) {
@@ -121,6 +124,10 @@ export default function BookingStatus({ token, justPaid }: { token: string; just
   const ss = String(Math.floor((left % 60_000) / 1000)).padStart(2, "0");
   const deposit = Number(b.deposit_due) || 0;
   const pollingOut = justPaid && awaiting && polls >= 10;
+  const over = b.status === "cancelled" || b.status === "expired";
+  // Money talk only while it's due or once it was paid: a released or unpaid-then-cancelled hold took nothing.
+  const tookMoney = b.deposit_status !== "pending" && b.deposit_status !== "none";
+  const showDeposit = (awaiting || tookMoney) && (deposit > 0 || b.deposit_applied > 0 || b.refund_amount > 0);
 
   return (
     <Shell>
@@ -137,9 +144,16 @@ export default function BookingStatus({ token, justPaid }: { token: string; just
           {pollingOut ? (
             <p className="text-sm text-ink-700">Your payment is still being confirmed. This page updates by itself; refresh in a moment.</p>
           ) : left > 0 ? (
-            <p className="text-sm text-ink-700">
-              Hold this table within <span className="font-bold tabular-nums text-ink-900">{mm}:{ss}</span>, or the slot is released.
-            </p>
+            <>
+              {payFailed && !error && (
+                <p role="alert" className="mb-3 rounded-2xl bg-rose-50 p-3 text-sm font-semibold text-rose-700">
+                  The payment didn&apos;t go through, so nothing was charged. You can try again.
+                </p>
+              )}
+              <p className="text-sm text-ink-700">
+                Pay within <span className="font-bold tabular-nums text-ink-900">{mm}:{ss}</span> to keep this table. After that, the time is released.
+              </p>
+            </>
           ) : (
             <p className="text-sm text-ink-700">Your hold has ended. Refresh to check, or book a new time.</p>
           )}
@@ -214,7 +228,7 @@ export default function BookingStatus({ token, justPaid }: { token: string; just
         </div>
       </section>
 
-      {(deposit > 0 || b.deposit_applied > 0 || b.refund_amount > 0) && (
+      {showDeposit && (
         <section className="mt-5 rounded-3xl bg-white p-5 text-sm text-ink-700">
           <p className="font-bold text-ink-900">Deposit {bookingMoney(deposit || b.deposit_applied)}</p>
           {b.deposit_applied > 0 && <p className="mt-1">{bookingMoney(b.deposit_applied)} is taken off your bill when you dine.</p>}
@@ -225,14 +239,20 @@ export default function BookingStatus({ token, justPaid }: { token: string; just
               <span aria-hidden="true">›</span>
             </Link>
           )}
-          {b.can_cancel_free && b.free_cancel_until && <p className="mt-1">Free cancellation until {klDateTime(b.free_cancel_until)}.</p>}
-          {!b.can_cancel_free && b.can_cancel && deposit > 0 && (
+          {b.deposit_status === "forfeited" && <p className="mt-1">Kept by the restaurant, because the booking was cancelled after free cancellation ended.</p>}
+          {!over && b.can_cancel_free && b.free_cancel_until && <p className="mt-1">Free cancellation until {klDateTime(b.free_cancel_until)}.</p>}
+          {!b.can_cancel_free && b.can_cancel && deposit > 0 && awaiting && (
+            <p className="mt-2 rounded-xl bg-amber-50 px-3 py-2.5 font-semibold text-amber-800">
+              Free cancellation has ended for this time, so once paid the deposit can&apos;t be refunded if you cancel.
+            </p>
+          )}
+          {!b.can_cancel_free && b.can_cancel && deposit > 0 && !awaiting && (
             <p className="mt-1">Cancelling now keeps the deposit{b.free_cancel_until ? `. Free cancellation ended ${klDateTime(b.free_cancel_until)}` : ""}.</p>
           )}
         </section>
       )}
 
-      {cfg?.policy_text && <p className="mt-5 px-1 text-xs leading-relaxed text-ink-500">{cfg.policy_text}</p>}
+      {cfg?.policy_text && !over && <p className="mt-5 px-1 text-xs leading-relaxed text-ink-500">{cfg.policy_text}</p>}
       {b.status === "booked" && (
         <p className="mt-3 px-1 text-xs leading-relaxed text-ink-500">
           At the table, scan the table&apos;s QR code and enter the phone number you booked with, from 30 minutes before to 4 hours after {klTime(b.when)}. The deposit comes off your bill once.
@@ -249,7 +269,9 @@ export default function BookingStatus({ token, justPaid }: { token: string; just
             <div className="rounded-3xl bg-white p-5">
               <p className="font-bold text-ink-900">Cancel this booking?</p>
               <p className="mt-1 text-sm text-ink-700">
-                {deposit <= 0
+                {awaiting
+                  ? "The time is released. You haven't paid, so nothing is charged."
+                  : deposit <= 0
                   ? "Nothing to refund."
                   : b.can_cancel_free
                     ? `Your ${bookingMoney(deposit)} deposit will be refunded by the restaurant by hand, within a few working days.`
@@ -273,7 +295,7 @@ export default function BookingStatus({ token, justPaid }: { token: string; just
         </section>
       )}
 
-      {(b.status === "cancelled" || b.status === "expired") && (
+      {over && (
         <button
           type="button"
           onClick={() => {

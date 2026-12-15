@@ -36,10 +36,11 @@ export type Booking = {
 };
 
 // What this phone remembers about a booking, for "My bookings".
-export type SavedBooking = { token: string; code: string; outlet: string; when: string; party: number; phone?: string };
+export type SavedBooking = { token: string; code: string; outlet: string; when: string; party: number; phone?: string; status?: string };
 
 const KL = "Asia/Kuala_Lumpur";
-export const bookingMoney = (n: number) => `RM${Number(n).toFixed(0)}`;
+// RM20, or RM12.50 when the deposit has sen.
+export const bookingMoney = (n: number) => `RM${Number.isInteger(Number(n)) ? Number(n) : Number(n).toFixed(2)}`;
 
 // Dates and times are Malaysia time, whatever the phone's zone.
 export const klToday = () => new Date().toLocaleDateString("en-CA", { timeZone: KL });
@@ -50,6 +51,9 @@ export const klDateTime = (iso: string) => `${klDate(iso)}, ${klTime(iso)}`;
 
 // Deposit the DB will ask for, shown before the guest pays (the DB's number wins).
 export const depositFor = (cfg: BookingConfig, party: number) => Math.min(cfg.deposit_per_guest * party, cfg.deposit_cap);
+
+// When free cancellation ends for a booking at `when` (ISO).
+export const freeCancelUntil = (cfg: BookingConfig, when: string) => new Date(Date.parse(when) - cfg.free_cancel_hours * 3_600_000).toISOString();
 
 const KEY = "bizwallet.bookings";
 
