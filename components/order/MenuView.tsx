@@ -54,22 +54,16 @@ export default function MenuView({
   const sectionRefs = useRef<Record<string, HTMLElement | null>>({});
   // Search: every word, in the name or description ("teh ais", "roti telur").
   const [query, setQuery] = useState<string | null>(null);
-  // Large phone text: the buttons eat the row, so the name drops to its own line (width in rem, so it follows the text size).
-  const head = useRef<HTMLDivElement>(null);
-  const [tight, setTight] = useState(false);
-  useLayoutEffect(() => {
-    const el = head.current;
+  // iOS large title: the name gets its own full-width line and scrolls away; once it's gone,
+  // a small copy fades into the toolbar.
+  const titleRef = useRef<HTMLDivElement>(null);
+  const [titleGone, setTitleGone] = useState(false);
+  useEffect(() => {
+    const el = titleRef.current;
     if (!el) return;
-    // The row's own width, without its padding: a 320px phone has 280px for the buttons and name.
-    const measure = () => {
-      const cs = getComputedStyle(el);
-      const inner = el.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
-      setTight(inner / parseFloat(getComputedStyle(document.documentElement).fontSize) < 19);
-    };
-    measure();
-    const ro = new ResizeObserver(measure);
-    ro.observe(el);
-    return () => ro.disconnect();
+    const io = new IntersectionObserver(([e]) => setTitleGone(!e.isIntersecting && e.boundingClientRect.top < 0), { rootMargin: "-64px 0px 0px 0px" });
+    io.observe(el);
+    return () => io.disconnect();
   }, []);
   const words = (query ?? "").trim().toLowerCase().split(/\s+/).filter(Boolean);
   const found = words.length
@@ -86,22 +80,21 @@ export default function MenuView({
 
   return (
     <div className="mx-auto max-w-md">
-      {/* Sticky header + category chips */}
-      <div className="sticky top-0 z-20 bg-ink-50">
-        <div ref={head} className="flex flex-wrap items-center gap-x-3 gap-y-2 px-5 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))]">
-          {homeHref && <HomeButton href={homeHref} />}
-          {/* Small phones: the name needs the room more than the logo. */}
-          {logoUrl && <BranchLogo name={title} logoUrl={logoUrl} className="hidden h-11 w-11 rounded-xl min-[360px]:block" />}
-          <span className={tight ? "order-last basis-full" : "min-w-0 flex-1"}>
-            <h1 className="line-clamp-2 break-words text-lg font-bold leading-tight text-slate-900">{title}</h1>
-            <span className="block line-clamp-2 text-xs font-semibold text-accent-700">{subtitle}</span>
-          </span>
-          {query === null && (
+      {/* Toolbar: always on top. The small name shows once the large one has scrolled away. */}
+      <div className="sticky top-0 z-30 flex items-center gap-3 bg-ink-50 px-5 pb-2 pt-[max(0.75rem,env(safe-area-inset-top))]">
+        {homeHref && <HomeButton href={homeHref} />}
+        <span
+          aria-hidden={!titleGone}
+          className={`min-w-0 flex-1 truncate text-[15px] font-bold text-ink-900 transition-opacity duration-200 ${titleGone ? "opacity-100" : "opacity-0"}`}
+        >
+          {title}
+        </span>
+        {query === null && (
             <button
               type="button"
               onClick={() => setQuery("")}
               aria-label="Search the menu"
-              className={`${tight ? "ml-auto " : ""}flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white text-slate-700 shadow-sm transition active:scale-90`}
+              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white text-slate-700 shadow-sm transition active:scale-90"
             >
               <svg viewBox="0 0 20 20" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" aria-hidden="true">
                 <circle cx="9" cy="9" r="6" />
@@ -109,8 +102,20 @@ export default function MenuView({
               </svg>
             </button>
           )}
-          <AccountChip state={account} />
+        <AccountChip state={account} />
+      </div>
+
+      {/* Large title: the full name on its own line, never squeezed by the buttons. */}
+      <div ref={titleRef} className="flex items-center gap-3.5 px-5 pb-2 pt-2">
+        {logoUrl && <BranchLogo name={title} logoUrl={logoUrl} className="h-14 w-14 shrink-0 rounded-2xl" />}
+        <div className="min-w-0">
+          <h1 className="line-clamp-2 break-words text-[1.75rem] font-bold leading-[1.1] tracking-[-0.02em] text-ink-900">{title}</h1>
+          <p className="mt-0.5 text-sm font-semibold text-accent-700">{subtitle}</p>
         </div>
+      </div>
+
+      {/* Category chips stay under the toolbar (its height: top padding + 44px button + 8px). */}
+      <div className="sticky top-[calc(max(0.75rem,env(safe-area-inset-top))_+_3.25rem)] z-20 bg-ink-50">
 
         {query !== null ? (
           <div className="flex items-center gap-2 px-5 pb-3">
