@@ -106,11 +106,11 @@ export default function MenuView({
       </div>
 
       {/* Large title: the full name on its own line, never squeezed by the buttons. */}
-      <div ref={titleRef} className="flex items-center gap-3.5 px-5 pb-2 pt-2">
-        {logoUrl && <BranchLogo name={title} logoUrl={logoUrl} className="h-14 w-14 shrink-0 rounded-2xl" />}
+      <div ref={titleRef} className="flex items-center gap-3 px-5 pb-1 pt-0.5">
+        {logoUrl && <BranchLogo name={title} logoUrl={logoUrl} className="h-10 w-10 shrink-0 rounded-xl" />}
         <div className="min-w-0">
-          <h1 className="line-clamp-2 break-words text-[1.75rem] font-bold leading-[1.1] tracking-[-0.02em] text-ink-900">{title}</h1>
-          <p className="mt-0.5 text-sm font-semibold text-accent-700">{subtitle}</p>
+          <h1 className="line-clamp-2 break-words text-[1.25rem] font-bold leading-tight tracking-[-0.02em] text-ink-900">{title}</h1>
+          <p className="text-[13px] font-semibold text-accent-700">{subtitle}</p>
         </div>
       </div>
 
