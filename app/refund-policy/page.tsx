@@ -8,7 +8,7 @@ const rules: [string, string][] = [
   ["Pickup and delivery orders", "Once the kitchen has started preparing your food we can't refund a change of mind. If something is wrong with the order, tell the restaurant right away and they will fix it or refund the affected items."],
   ["Table bookings", "A booking deposit is refunded in full if you cancel before the free-cancellation time shown when you book. After that time the deposit is kept. If the restaurant cancels, you always get it back."],
   ["How it is paid back", "Refunds go back to the bank account or payment method you paid with, within 7 working days. For some refunds we will ask you for your bank details on a secure page."],
-  ["How to ask", "Contact the restaurant you ordered from, quoting your order or booking reference. They can also reach us if they need help."],
+  ["How to ask", "Contact the restaurant you ordered from, quoting your order or booking reference. You can also call our support line on 011-6936 6257."],
 ];
 
 export default function RefundPolicy() {
