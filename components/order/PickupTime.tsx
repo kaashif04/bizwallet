@@ -10,6 +10,8 @@ import { pickupSlots } from "@/lib/guest-order";
 
 import { clock, dayKey, dayName, fmt, DayTabs, TimeGrid } from "./TimePicker";
 
+// "Delivery at 2:30pm", with the day when it isn't today.
+export const deliveryLabel = (iso: string) => (dayName(iso) === "Today" ? `Delivery at ${clock(iso)}` : `Delivery ${dayName(iso)}, ${clock(iso)}`);
 export const pickupLabel = (iso: string) => `${fmt(iso, { weekday: "short", day: "numeric", month: "short" })}, ${clock(iso)}`;
 
 // Pickup time, as one quiet row in the checkout ("Now", or "Today, 1:30pm") that opens a
@@ -23,6 +25,7 @@ export default function PickupTime({
   refresh,
   closed,
   prepMinutes,
+  delivery,
 }: {
   outletId: string;
   value: string | null;
@@ -30,20 +33,21 @@ export default function PickupTime({
   refresh?: number; // bump to reload the slots (a taken slot after a failed order)
   closed?: boolean; // the branch is closed now, so only later times
   prepMinutes?: number | null; // shown on Now: "ready in about 20 min"
+  delivery?: boolean; // the own rider's delivery times (guest_delivery_slots), not pickup; closed = the rider isn't out now, so a time must be chosen
 }) {
   const supabase = useMemo(() => createClient(), []);
   const [slots, setSlots] = useState<string[]>([]);
   const [open, setOpen] = useState(false);
 
   useEffect(() => {
-    pickupSlots(supabase, outletId).then((all) => {
+    pickupSlots(supabase, outletId, delivery ? "guest_delivery_slots" : "guest_pickup_slots").then((all) => {
       all = all.filter((s) => new Date(s).getTime() > Date.now()); // never a slot that has already started
       setSlots(all);
       // Gone or full: back to Now, or (closed now) the first time there is.
       if (closed ? !value || !all.includes(value) : value && !all.includes(value)) onChange(closed ? all[0] ?? null : null);
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- on open and when asked to refresh
-  }, [supabase, outletId, refresh, closed]);
+  }, [supabase, outletId, refresh, closed, delivery]);
 
   if (slots.length === 0) return null;
 
@@ -62,7 +66,7 @@ export default function PickupTime({
           </svg>
         </span>
         <span className="min-w-0 flex-1">
-          <span className="block text-xs font-semibold text-ink-500">Pickup time</span>
+          <span className="block text-xs font-semibold text-ink-500">{delivery ? "Delivery time" : "Pickup time"}</span>
           <span className="block truncate text-[15px] font-bold text-ink-900">
             {value ? `${dayName(value)}, ${clock(value)}` : "As soon as possible"}
           </span>
@@ -79,6 +83,7 @@ export default function PickupTime({
               value={value}
               closed={!!closed}
               prepMinutes={prepMinutes}
+              delivery={!!delivery}
               onPick={(s) => {
                 onChange(s);
                 setOpen(false);
@@ -98,6 +103,7 @@ function TimeSheet({
   value,
   closed,
   prepMinutes,
+  delivery,
   onPick,
   onClose,
 }: {
@@ -105,6 +111,7 @@ function TimeSheet({
   value: string | null;
   closed: boolean;
   prepMinutes?: number | null;
+  delivery: boolean;
   onPick: (slot: string | null) => void;
   onClose: () => void;
 }) {
@@ -113,7 +120,7 @@ function TimeSheet({
   const days = useMemo(() => Array.from(new Set(slots.map(dayKey))), [slots]);
   const [day, setDay] = useState(value ? dayKey(value) : days[0]);
   const times = slots.filter((s) => dayKey(s) === day);
-  const title = closed ? "Schedule pickup" : "Pickup time";
+  const title = closed ? (delivery ? "Schedule delivery" : "Schedule pickup") : delivery ? "Delivery time" : "Pickup time";
   // The one big choice at the top: as soon as possible, or (closed now) the earliest time there is.
   const quick = closed
     ? { on: value === slots[0], label: "Earliest", hint: `${dayName(slots[0])}, ${clock(slots[0])}`, pick: slots[0] }

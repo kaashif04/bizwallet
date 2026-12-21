@@ -65,6 +65,10 @@ export default async function StorePage({
 
   const canPickup = store.pickup && billplzEnabled();
   const canDeliver = canPickup && !!deliveryInfo;
+  // Not delivering right now (but the branch does): say when, e.g. "Delivery 7am-12pm, 2pm-9pm".
+  const di = deliveryInfo as { own_now?: boolean; lalamove_now?: boolean; own_hours?: string[]; delivery_hours?: string[] } | null;
+  const dHours = di && di.own_now === false && di.lalamove_now === false ? (di.own_hours?.length ? di.own_hours : di.delivery_hours) : null;
+  const deliveryTimes = dHours?.length ? `Delivery ${dHours.map((w) => w.split("-").map(clock).join("-")).join(", ")}` : null;
   const kl = klNow();
   const status = openLabel(store.open_now, store.today, store.hours, kl);
   const todayIdx = (kl.getDay() + 6) % 7; // Monday = 0
@@ -433,6 +437,7 @@ export default async function StorePage({
       {canPickup && !tableToken && (
         // Fades the page out behind the buttons. Closed hours are already under the name, so not repeated here.
         <div className="fixed inset-x-0 bottom-0 z-30 mx-auto max-w-md bg-gradient-to-t from-ink-50 from-60% to-transparent px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-6">
+          {canDeliver && deliveryTimes && <p className="mb-2 text-center text-xs font-semibold text-ink-600">{deliveryTimes}</p>}
           <div className="flex gap-2">
             <Link
               href={`/order/p/${store.id}`}

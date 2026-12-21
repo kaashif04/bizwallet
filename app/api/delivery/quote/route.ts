@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { companyKeys, quote } from "@/lib/lalamove";
 import { customerFee, km } from "@/lib/delivery";
-import { storeStatus } from "@/lib/hours";
+import { nextDeliveryStart, storeStatus } from "@/lib/hours";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -43,7 +43,7 @@ export async function POST(request: Request) {
   const sweep = () =>
     admin.from("deliveries").delete().eq("status", "quoted").lt("created_at", new Date(Date.now() - 86_400_000).toISOString());
 
-  // The own rider only counts inside the branch's own-rider times (fn_own_delivery_on).
+  // fn_own_delivery_on: the own rider covers nearby addresses (any hour: the customer then picks a time).
   const { data: ownOn } = await admin.rpc("fn_own_delivery_on", { p_outlet: outlet_id });
   const ownKm = ownOn && s.own_delivery_km != null ? Number(s.own_delivery_km) : null;
   if (ownKm != null && straight <= ownKm) {
@@ -65,6 +65,14 @@ export async function POST(request: Request) {
     }
     return NextResponse.json({ id: row.id, fee, distance_km: Math.round(straight * 10) / 10, expires_at: expires, own: true,
       free_above: s.own_delivery_free_above == null ? null : Number(s.own_delivery_free_above) });
+  }
+
+  // Past the own rider's zone it's Lalamove, which only runs in the branch's delivery hours.
+  const { data: info } = await admin.rpc("guest_delivery_info", { p_outlet: outlet_id });
+  const di = info as { lalamove_now?: boolean; delivery_hours?: string[] } | null;
+  if (di?.lalamove_now === false) {
+    const next = nextDeliveryStart(di.delivery_hours);
+    return NextResponse.json({ error: `We're not delivering right now.${next ? ` Delivery starts again ${next}.` : ""}` }, { status: 409 });
   }
 
   const keys = await companyKeys(o.company_id);

@@ -91,3 +91,12 @@ export function nextOpening(hours: Hours | null, now = new Date()): string | nul
   }
   return null;
 }
+
+// Delivery windows ("07:00-12:00", Malaysia time) -> when it next starts: "at 2pm" or "tomorrow at 7am".
+export function nextDeliveryStart(windows: string[] | undefined, now = klNow()): string | null {
+  const starts = (windows ?? []).map((w) => w.split("-")[0]).sort();
+  if (!starts.length) return null;
+  const hhmm = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
+  const next = starts.find((t) => t > hhmm);
+  return next ? `at ${clock(next)}` : `tomorrow at ${clock(starts[0])}`;
+}

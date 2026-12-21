@@ -11,7 +11,10 @@ import { km } from "@/lib/preorder";
 // needs a billing account) if customers still can't find their street.
 
 export type DeliverySpot = { name: string; address: string; lat: number; lng: number; note: string | null };
-export type DeliveryInfo = { max_km: number; free_above: number | null; lat: number; lng: number; spots?: DeliverySpot[] };
+export type DeliveryInfo = {
+  max_km: number; free_above: number | null; lat: number; lng: number; spots?: DeliverySpot[];
+  own_km?: number | null; own_now?: boolean; lalamove_now?: boolean; own_hours?: string[]; delivery_hours?: string[]; // Malaysia time, "07:00-12:00"
+};
 export type DeliveryQuote = { id: string; fee: number; distance_km: number; expires_at: string; free_above: number | null; own?: boolean };
 export type DeliveryState = {
   lat: number | null;

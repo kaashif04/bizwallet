@@ -6,7 +6,7 @@ import Link from "next/link";
 import { AnimatePresence, motion } from "framer-motion";
 import { createClient } from "@/lib/supabase/client";
 import { currencySymbol } from "@/lib/format";
-import { pickupLabel } from "@/components/order/PickupTime";
+import { deliveryLabel, pickupLabel } from "@/components/order/PickupTime";
 import HomeButton from "@/components/order/HomeButton";
 import StatusOrb, { type OrbStage } from "@/components/order/StatusOrb";
 import AnimatedNumber from "@/components/customer/AnimatedNumber";
@@ -287,7 +287,9 @@ export default function GuestOrderStatusPage({ params }: { params: { id: string 
       : order.status === "pending" && order.paid && slotText && (order.scheduled ?? true)
         ? slotText
       : order.status === "pending" && order.paid && order.pickup_at && new Date(order.pickup_at) > new Date()
-        ? `Booked for ${pickupLabel(order.pickup_at)}. We start it just before.`
+        ? order.delivery
+          ? `${deliveryLabel(order.pickup_at)}. We start it just before.`
+          : `Booked for ${pickupLabel(order.pickup_at)}. We start it just before.`
       : order.status === "awaiting_payment" || order.status === "pending"
         ? STEPS[order.status]
         : order.delivery?.status === "picked_up"
@@ -360,7 +362,9 @@ export default function GuestOrderStatusPage({ params }: { params: { id: string 
             : slot
               ? `Pre-order · ${dayLabel(slot.date)}`
             : order.delivery
-              ? "Delivery"
+              ? order.pickup_at
+                ? deliveryLabel(order.pickup_at)
+                : "Delivery"
               : order.pickup_at
                 ? `Pickup · ${pickupLabel(order.pickup_at)}`
                 : "Pickup order"}

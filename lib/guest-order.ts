@@ -426,11 +426,12 @@ export async function outletNames(
 // ponytail: a week of days in parallel (the server returns nothing past the outlet's limit); one call if it grows.
 export async function pickupSlots(
   supabase: { rpc: (fn: "guest_pickup_slots", args: { p_outlet: string; p_date: string }) => PromiseLike<{ data: unknown }> },
-  outletId: string
+  outletId: string,
+  fn: "guest_pickup_slots" | "guest_delivery_slots" = "guest_pickup_slots" // delivery times for the own rider (same shape)
 ): Promise<string[]> {
   const start = Date.now();
   const dates = Array.from({ length: 7 }, (_, i) => new Date(start + i * 86_400_000).toLocaleDateString("en-CA", { timeZone: "Asia/Kuala_Lumpur" }));
-  const rs = await Promise.all(dates.map((d) => supabase.rpc("guest_pickup_slots", { p_outlet: outletId, p_date: d })));
+  const rs = await Promise.all(dates.map((d) => supabase.rpc(fn as "guest_pickup_slots", { p_outlet: outletId, p_date: d })));
   return rs.flatMap((r) => ((r.data ?? []) as { slot: string }[]).map((x) => x.slot));
 }
 

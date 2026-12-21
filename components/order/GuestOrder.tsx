@@ -555,6 +555,7 @@ function CartReview({
   const [payWith, setPayWith] = useState<"counter" | "fpx">(onlinePay || !token ? "fpx" : "counter");
   const [note, setNote] = useState("");
   const [pickupAt, setPickupAt] = useState<string | null>(null); // null = now
+  const [deliverAt, setDeliverAt] = useState<string | null>(null); // own rider only; null = as soon as possible
   // Delivery (pickup menus at branches that deliver). A WhatsApp link with ?delivery=1 starts on it.
   const [mode, setMode] = useState<"pickup" | "delivery">(() =>
     !closed && typeof location !== "undefined" && (location.search.includes("delivery=1") || location.pathname.endsWith("/delivery")) ? "delivery" : "pickup"
@@ -568,6 +569,8 @@ function CartReview({
 
   const pickup = !token;
   const isDelivery = pickup && mode === "delivery" && !!delivery;
+  const ownRider = isDelivery && !!ds.quote?.own; // Lalamove is as soon as possible only
+  const riderOut = delivery?.own_now !== false; // false: the own rider isn't delivering now, so a time must be chosen
   // Same rule as guest_place_order: free when the food comes to the branch's "free above".
   const deliveryFee =
     isDelivery && ds.quote ? (ds.quote.free_above != null && cart.totalPrice >= ds.quote.free_above ? 0 : ds.quote.fee) : 0;
@@ -678,6 +681,7 @@ function CartReview({
     if (isDelivery) {
       if (!ds.quote) return setError(ds.quoting ? "Getting the delivery price. One moment." : ds.error ?? "Choose your delivery address first.");
       if (!ds.name.trim() || !phoneOk(ds.phone)) return setError("Add a name and phone number for the driver.");
+      if (ownRider && !riderOut && !deliverAt) return setError("Choose a delivery time.");
     } else if (guest && payNow && (!name.trim() || !phoneOk(phone)))
       return setError(pickup ? "Add your name and phone number to pay." : "Add your name and phone number to pay now, or choose Pay at counter.");
     // Same check as the bill page's: a bad address would be saved and refill every form.
@@ -714,7 +718,7 @@ function CartReview({
         note: note.trim() || undefined,
         pay_now: payNow || undefined,
         ...(!token && { src: sessionStorage.getItem("bw_src") || undefined }),
-        pickup_at: (!isDelivery && pickupAt) || undefined,
+        pickup_at: (isDelivery ? (dq?.own ? deliverAt : null) : pickupAt) || undefined,
         ...(dq && {
           delivery: {
             id: dq.id,
@@ -730,7 +734,7 @@ function CartReview({
     });
     if (error) {
       setPlacing(false);
-      if (pickupAt) setSlotsRefresh((n) => n + 1); // the time may have just filled up
+      if (pickupAt || deliverAt) setSlotsRefresh((n) => n + 1); // the time may have just filled up
       // The menu changed after this page loaded: the database's own words are "X is not available for pickup. Please remove it or order it dine-in."
       const dineIn = /^(.+) is not available for pickup/.exec(error.message);
       return setError(dineIn ? `${dineIn[1]} is dine-in only. Take it out of your order, or order it at a table.` : plain(error.message));
@@ -867,6 +871,7 @@ function CartReview({
         )}
 
         {isDelivery && <DeliveryAddress outletId={menu.outlet.id} info={delivery!} value={ds} onChange={setDs} />}
+        {ownRider && <PickupTime delivery outletId={menu.outlet.id} value={deliverAt} onChange={setDeliverAt} refresh={slotsRefresh} closed={!riderOut} />}
         {pickup && !isDelivery && <PickupTime outletId={menu.outlet.id} value={pickupAt} onChange={setPickupAt} refresh={slotsRefresh} closed={!!closed} prepMinutes={readyIn} />}
         <ul className="mt-3 divide-y divide-slate-100">
           {cart.lines.map((l) => (
@@ -1154,7 +1159,9 @@ function CartReview({
           {shown.total === null && `${charges.join(" and ")} added to the total. `}
           {isDelivery
             ? ds.quote?.own
-              ? "Paid now. Our rider heads out the moment it's ready."
+              ? deliverAt
+                ? "Paid now. Our rider brings it at the time you chose."
+                : "Paid now. Our rider heads out the moment it's ready."
               : ds.error
               ? ""
               : "Paid now. We book a Lalamove driver as soon as the kitchen has your order."
