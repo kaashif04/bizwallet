@@ -624,7 +624,7 @@ export default function GuestOrderStatusPage({ params }: { params: { id: string 
           </div>
           {order.delivery && (
             <div className="flex justify-between text-ink-500">
-              <span>Delivery</span>
+              <span>Delivery fee</span>
               <span className="tabular-nums">
                 {Number(order.delivery.fee ?? 0) === 0 ? "Free" : `${sym}${Number(order.delivery.fee).toFixed(2)}`}
               </span>
@@ -632,7 +632,7 @@ export default function GuestOrderStatusPage({ params }: { params: { id: string 
           )}
           {Number(order.amount_due) - Number(order.subtotal) - Number(order.delivery?.fee ?? 0) > 0.004 && (
             <div className="flex justify-between text-ink-500">
-              <span>Service charge &amp; tax</span>
+              <span>Small order fee</span>
               <span className="tabular-nums">
                 {sym}
                 {(Number(order.amount_due) - Number(order.subtotal) - Number(order.delivery?.fee ?? 0)).toFixed(2)}
@@ -714,7 +714,7 @@ export default function GuestOrderStatusPage({ params }: { params: { id: string 
         </div>
       )}
       {/* Until the outlet confirms, the customer can take it back. */}
-      {(order.status === "awaiting_payment" || order.status === "pending") && (
+      {(order.status === "awaiting_payment" || (order.status === "pending" && !order.paid)) && (
         <div className="mt-8 text-center">
           <AnimatePresence mode="wait" initial={false}>
             {confirmCancel ? (
@@ -726,12 +726,6 @@ export default function GuestOrderStatusPage({ params }: { params: { id: string 
                 className="rounded-2xl bg-white p-4"
               >
                 <p className="text-sm font-bold text-ink-900">Cancel this order?</p>
-                {order.paid && (
-                  <p className="mt-1 text-xs text-ink-500">
-                    The restaurant will refund {sym}
-                    {Number(order.amount_due ?? 0).toFixed(2)} to your bank account.
-                  </p>
-                )}
                 <div className="mt-3 grid grid-cols-2 gap-2">
                   <button
                     type="button"

@@ -1105,7 +1105,7 @@ function CartReview({
             )}
             {isDelivery && (
               <div className="flex justify-between">
-                <span>Delivery</span>
+                <span>Delivery fee</span>
                 <span className="tabular-nums">
                   {!ds.quote ? (ds.error ? "Not available" : "Pick your address") : deliveryFee === 0 ? "Free" : `${sym}${deliveryFee.toFixed(2)}`}
                 </span>
@@ -1155,6 +1155,8 @@ function CartReview({
           {isDelivery
             ? ds.quote?.own
               ? "Paid now. Our rider heads out the moment it's ready."
+              : ds.error
+              ? ""
               : "Paid now. We book a Lalamove driver as soon as the kitchen has your order."
             : pickup
             ? pickupAt
@@ -1258,7 +1260,7 @@ function CartReview({
         <button
           type="button"
           onClick={place}
-          disabled={placing || (shut && !closed!.ahead)}
+          disabled={placing || (shut && !closed!.ahead) || (isDelivery && !ds.quote)}
           className="min-h-14 w-full rounded-full bg-brand-600 px-5 py-2 text-base font-bold leading-tight text-on shadow-sm transition hover:brightness-95 active:scale-[0.97] disabled:opacity-60"
         >
           {shut && !closed!.ahead
@@ -1291,7 +1293,7 @@ function ClosedNotice({ text, ahead, table }: { text: string; opens: string | nu
     <div className="flex items-start gap-3 rounded-2xl bg-white p-4 shadow-sm">
       <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-ink-400" aria-hidden="true" />
       <p className="text-sm text-ink-700">
-        <span className="font-bold text-ink-900">{text}.</span>{" "}
+        <span className="font-bold text-ink-900">{text.replace(/\.+$/, "")}.</span>{" "}
         {table
           ? "Ordering in the app is closed. Ask our staff if you need anything."
           : ahead

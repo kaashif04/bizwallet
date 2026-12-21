@@ -7,7 +7,7 @@ import { AnimatePresence, MotionConfig, motion, useDragControls } from "framer-m
 import { createClient } from "@/lib/supabase/client";
 import { pickSummary, type MenuItem } from "@/lib/order-types";
 import { plain, safeFetch, loadContact, phoneOk, saveClaimToken, saveContact, toMenu, toOrderItem, type GuestMenu, type PickupOutlet } from "@/lib/guest-order";
-import { cutoffLabel, cutoffRule, dayLabel, deliveryLine, mealName, offerImage, rm, shortWindow, splitPax, unit, windowLabel, type PreorderOffer } from "@/lib/preorder";
+import { cutoffLabel, cutoffRule, dayLabel, deliveryLine, mealName, offerImage, rm, shortWindow, splitPax, unit, windowLabel, windowStarted, type PreorderOffer } from "@/lib/preorder";
 import { useCart } from "./cart-context";
 import AddToCartSheet from "./AddToCartSheet";
 import DeliveryAddress, { emptyDelivery, type DeliveryState } from "./DeliveryAddress";
@@ -117,7 +117,7 @@ export default function Preorder({ outletId, offerId, initialMenu }: { outletId:
     if (date && !offer.days.some((d) => d.date === date)) setDate(null);
   }, [offer, date]);
   useEffect(() => {
-    if (win && !day?.windows.some((w) => w.window === win && w.left !== 0)) setWin(null);
+    if (win && !day?.windows.some((w) => w.window === win && w.left !== 0 && !windowStarted(day.date, w.window))) setWin(null);
   }, [day, win]);
 
   if (offers && !offer) {
@@ -258,7 +258,7 @@ export default function Preorder({ outletId, offerId, initialMenu }: { outletId:
               <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Time">
                 {(day ?? offer.days[0]).windows.map((w) => {
                   const on = win === w.window && !!day;
-                  const off = !day || w.left === 0;
+                  const off = !day || w.left === 0 || windowStarted((day ?? offer.days[0]).date, w.window);
                   return (
                     <button
                       key={w.window}
@@ -621,7 +621,7 @@ function Checkout({
             <div className="space-y-1 border-t border-ink-100 py-3 text-[15px] text-ink-700">
               {delivering && (
                 <p className="flex justify-between">
-                  <span>Delivery</span>
+                  <span>Delivery fee</span>
                   <span className="tabular-nums">{fee === 0 ? "Free" : rm(fee)}</span>
                 </p>
               )}

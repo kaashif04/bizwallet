@@ -37,6 +37,12 @@ export function dayLabel(date: string): string {
   return new Date(`${date}T12:00:00Z`).toLocaleDateString("en-GB", { timeZone: "UTC", weekday: "short", day: "numeric", month: "short" }).replace(",", "");
 }
 
+// Has today's window ("12:00-14:00") already started, in the restaurant's time? Other days: never.
+export function windowStarted(date: string, w: string): boolean {
+  const now = new Date().toLocaleString("sv-SE", { timeZone: "Asia/Kuala_Lumpur" }); // "2026-12-22 13:05:09"
+  return now.slice(0, 10) === date && now.slice(11, 16) >= w.split("-")[0].padStart(5, "0");
+}
+
 // "12:00-14:00" -> "12:00-2:00pm", "11:00-13:00" -> "11:00am-1:00pm".
 export function windowLabel(w: string): string {
   const [a, b] = w.split("-").map((t) => {

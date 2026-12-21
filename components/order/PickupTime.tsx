@@ -37,6 +37,7 @@ export default function PickupTime({
 
   useEffect(() => {
     pickupSlots(supabase, outletId).then((all) => {
+      all = all.filter((s) => new Date(s).getTime() > Date.now()); // never a slot that has already started
       setSlots(all);
       // Gone or full: back to Now, or (closed now) the first time there is.
       if (closed ? !value || !all.includes(value) : value && !all.includes(value)) onChange(closed ? all[0] ?? null : null);
