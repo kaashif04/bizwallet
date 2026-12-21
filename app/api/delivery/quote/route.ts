@@ -31,11 +31,6 @@ export async function POST(request: Request) {
   if (!s?.delivery_enabled || s.store_lat == null || s.store_lng == null || !o?.company_id) {
     return NextResponse.json({ error: "Delivery isn't available here right now." }, { status: 404 });
   }
-  // No drivers while the kitchen is closed (the app hides delivery then; this stops a stale page).
-  const status = await storeStatus(admin, outlet_id);
-  if (status && !status.open) {
-    return NextResponse.json({ error: `We're closed now${status.opens ? `. Delivery starts again ${status.opens}` : ""}.` }, { status: 409 });
-  }
   const store = { lat: Number(s.store_lat), lng: Number(s.store_lng) };
   const straight = km(store, { lat, lng });
   const freeAbove = s.delivery_free_above == null ? null : Number(s.delivery_free_above);
@@ -68,6 +63,11 @@ export async function POST(request: Request) {
   }
 
   // Past the own rider's zone it's Lalamove, which only runs in the branch's delivery hours.
+  // No Lalamove while the kitchen is closed (the own rider above still books a time for later).
+  const status = await storeStatus(admin, outlet_id);
+  if (status && !status.open) {
+    return NextResponse.json({ error: `We're closed now${status.opens ? `. Delivery starts again ${status.opens}` : ""}.` }, { status: 409 });
+  }
   const { data: info } = await admin.rpc("guest_delivery_info", { p_outlet: outlet_id });
   const di = info as { lalamove_now?: boolean; delivery_hours?: string[] } | null;
   if (di?.lalamove_now === false) {

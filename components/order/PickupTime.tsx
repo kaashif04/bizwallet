@@ -7,6 +7,7 @@ import { useSheet } from "./useSheet";
 import SheetGrip, { sheetDrag } from "./SheetGrip";
 import { createClient } from "@/lib/supabase/client";
 import { pickupSlots } from "@/lib/guest-order";
+import { clock as hm } from "@/lib/hours";
 
 import { clock, dayKey, dayName, fmt, DayTabs, TimeGrid } from "./TimePicker";
 
@@ -26,6 +27,7 @@ export default function PickupTime({
   closed,
   prepMinutes,
   delivery,
+  hours,
 }: {
   outletId: string;
   value: string | null;
@@ -34,6 +36,7 @@ export default function PickupTime({
   closed?: boolean; // the branch is closed now, so only later times
   prepMinutes?: number | null; // shown on Now: "ready in about 20 min"
   delivery?: boolean; // the own rider's delivery times (guest_delivery_slots), not pickup; closed = the rider isn't out now, so a time must be chosen
+  hours?: string[]; // the rider's hours, Malaysia time ("07:00-12:00"), for "Our rider delivers 7am–12pm and 2pm–9pm."
 }) {
   const supabase = useMemo(() => createClient(), []);
   const [slots, setSlots] = useState<string[]>([]);
@@ -84,6 +87,7 @@ export default function PickupTime({
               closed={!!closed}
               prepMinutes={prepMinutes}
               delivery={!!delivery}
+              hours={hours}
               onPick={(s) => {
                 onChange(s);
                 setOpen(false);
@@ -104,6 +108,7 @@ function TimeSheet({
   closed,
   prepMinutes,
   delivery,
+  hours,
   onPick,
   onClose,
 }: {
@@ -112,6 +117,7 @@ function TimeSheet({
   closed: boolean;
   prepMinutes?: number | null;
   delivery: boolean;
+  hours?: string[];
   onPick: (slot: string | null) => void;
   onClose: () => void;
 }) {
@@ -159,7 +165,13 @@ function TimeSheet({
           <span className="text-[15px] font-bold">{quick.label}</span>
           {quick.hint ? <span className="text-sm font-medium tabular-nums opacity-80">{quick.hint}</span> : null}
         </button>
-        {closed && <p className="mt-2 px-1 text-xs text-ink-500">We&apos;re closed now. It&apos;ll be ready at the time you pick.</p>}
+        {closed && (
+          <p className="mt-2 px-1 text-xs text-ink-500">
+            {delivery
+              ? `${hours?.length ? `Our rider delivers ${hours.map((w) => w.split("-").map(hm).join("–")).join(" and ")}. ` : ""}Choose a delivery time.`
+              : "We're closed now. It'll be ready at the time you pick."}
+          </p>
+        )}
 
         {days.length > 1 && (
           <div className="mt-4">

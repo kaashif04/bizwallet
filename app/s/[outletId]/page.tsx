@@ -66,7 +66,7 @@ export default async function StorePage({
   const canPickup = store.pickup && billplzEnabled();
   const canDeliver = canPickup && !!deliveryInfo;
   // Not delivering right now (but the branch does): say when, e.g. "Delivery 7am-12pm, 2pm-9pm".
-  const di = deliveryInfo as { own_now?: boolean; lalamove_now?: boolean; own_hours?: string[]; delivery_hours?: string[] } | null;
+  const di = deliveryInfo as { own_km?: number | null; own_now?: boolean; lalamove_now?: boolean; own_hours?: string[]; delivery_hours?: string[] } | null;
   const dHours = di && di.own_now === false && di.lalamove_now === false ? (di.own_hours?.length ? di.own_hours : di.delivery_hours) : null;
   const deliveryTimes = dHours?.length ? `Delivery ${dHours.map((w) => w.split("-").map(clock).join("-")).join(", ")}` : null;
   const kl = klNow();
@@ -448,8 +448,8 @@ export default async function StorePage({
               {closed ? (ahead ? "Pickup later" : "See the menu") : canDeliver ? "Pickup" : "Order pickup"}
             </Link>
             {canDeliver &&
-              (closed ? (
-                // No drivers while the kitchen is closed.
+              (closed && !di?.own_km ? (
+                // No drivers while the kitchen is closed (an own rider still takes nearby orders for later).
                 <span
                   aria-disabled="true"
                   className="flex h-14 flex-1 flex-col items-center justify-center rounded-full bg-ink-100 text-base font-bold leading-tight text-ink-500"
@@ -463,7 +463,7 @@ export default async function StorePage({
                   href={`/order/p/${store.id}?delivery=1`}
                   className="flex h-14 flex-1 items-center justify-center rounded-full bg-white text-base font-bold text-brand-700 shadow-lg ring-1 ring-brand-200 transition hover:bg-accent-50 active:scale-[0.97]"
                 >
-                  Delivery
+                  {closed ? "Delivery later" : "Delivery"}
                 </Link>
               ))}
           </div>

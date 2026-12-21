@@ -558,7 +558,7 @@ function CartReview({
   const [deliverAt, setDeliverAt] = useState<string | null>(null); // own rider only; null = as soon as possible
   // Delivery (pickup menus at branches that deliver). A WhatsApp link with ?delivery=1 starts on it.
   const [mode, setMode] = useState<"pickup" | "delivery">(() =>
-    !closed && typeof location !== "undefined" && (location.search.includes("delivery=1") || location.pathname.endsWith("/delivery")) ? "delivery" : "pickup"
+    typeof location !== "undefined" && (location.search.includes("delivery=1") || location.pathname.endsWith("/delivery")) ? "delivery" : "pickup"
   );
   const [ds, setDs] = useState<DeliveryState>(() => emptyDelivery());
   const [slotsRefresh, setSlotsRefresh] = useState(0);
@@ -568,9 +568,11 @@ function CartReview({
   const requestId = useRef<string | null>(null);
 
   const pickup = !token;
-  const isDelivery = pickup && mode === "delivery" && !!delivery;
+  // Closed now: only the own rider (nearby addresses, a time picked) delivers; Lalamove waits till it opens.
+  const canDeliver = !!delivery && (!closed || !!delivery.own_km);
+  const isDelivery = pickup && mode === "delivery" && canDeliver;
   const ownRider = isDelivery && !!ds.quote?.own; // Lalamove is as soon as possible only
-  const riderOut = delivery?.own_now !== false; // false: the own rider isn't delivering now, so a time must be chosen
+  const riderOut = !closed && delivery?.own_now !== false; // false: the own rider isn't delivering now, so a time must be chosen
   // Same rule as guest_place_order: free when the food comes to the branch's "free above".
   const deliveryFee =
     isDelivery && ds.quote ? (ds.quote.free_above != null && cart.totalPrice >= ds.quote.free_above ? 0 : ds.quote.fee) : 0;
@@ -602,7 +604,7 @@ function CartReview({
   const smallMin = Number(menu.tax.small_order_min ?? 0);
   const smallFee = payNow && smallMin && cart.totalPrice < smallMin ? Number(menu.tax.small_order_fee ?? 0) : 0;
   // Closed now: tables can't order, delivery is off, and pickup needs a later time (none = wait till it opens).
-  const shut = !!closed && !(pickup && pickupAt);
+  const shut = !!closed && !(pickup && (isDelivery ? ownRider && deliverAt : pickupAt));
   // A combo is an ordinary menu item, so the promo quote prices it by its own id.
   const quoteItems = cart.lines.map((l) => ({
     menu_item_id: l.item.id,
@@ -824,18 +826,18 @@ function CartReview({
                 key={m}
                 type="button"
                 role="radio"
-                aria-checked={mode === m}
-                disabled={m === "delivery" && !!closed}
+                aria-checked={(isDelivery ? "delivery" : "pickup") === m}
+                disabled={m === "delivery" && !canDeliver}
                 onClick={() => {
                   setMode(m);
                   setError(null);
                 }}
                 className={`min-h-11 rounded-full text-sm font-bold leading-tight transition disabled:opacity-60 ${
-                  mode === m ? "bg-white text-ink-900 shadow-sm ring-1 ring-ink-200" : "text-ink-500"
+                  (isDelivery ? "delivery" : "pickup") === m ? "bg-white text-ink-900 shadow-sm ring-1 ring-ink-200" : "text-ink-500"
                 }`}
               >
                 {m === "pickup" ? "Pickup" : "Delivery"}
-                {m === "delivery" && closed && (
+                {m === "delivery" && closed && !canDeliver && (
                   <span className="block text-xs font-medium text-ink-500">{closed.opens ? `From ${closed.opens}` : "Not now"}</span>
                 )}
               </button>
@@ -871,7 +873,7 @@ function CartReview({
         )}
 
         {isDelivery && <DeliveryAddress outletId={menu.outlet.id} info={delivery!} value={ds} onChange={setDs} />}
-        {ownRider && <PickupTime delivery outletId={menu.outlet.id} value={deliverAt} onChange={setDeliverAt} refresh={slotsRefresh} closed={!riderOut} />}
+        {ownRider && <PickupTime delivery hours={delivery?.own_hours?.length ? delivery.own_hours : delivery?.delivery_hours} outletId={menu.outlet.id} value={deliverAt} onChange={setDeliverAt} refresh={slotsRefresh} closed={!riderOut} />}
         {pickup && !isDelivery && <PickupTime outletId={menu.outlet.id} value={pickupAt} onChange={setPickupAt} refresh={slotsRefresh} closed={!!closed} prepMinutes={readyIn} />}
         <ul className="mt-3 divide-y divide-slate-100">
           {cart.lines.map((l) => (
