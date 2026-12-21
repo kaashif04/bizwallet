@@ -437,7 +437,7 @@ export default async function StorePage({
       {canPickup && !tableToken && (
         // Fades the page out behind the buttons. Closed hours are already under the name, so not repeated here.
         <div className="fixed inset-x-0 bottom-0 z-30 mx-auto max-w-md bg-gradient-to-t from-ink-50 from-60% to-transparent px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-6">
-          {canDeliver && deliveryTimes && <p className="mb-2 text-center text-xs font-semibold text-ink-600">{deliveryTimes}</p>}
+          {canDeliver && deliveryTimes && <p className="mx-auto mb-2 w-fit rounded-full bg-ink-50 px-3 py-1 text-center text-xs font-semibold text-ink-600 shadow-sm">{deliveryTimes}</p>}
           <div className="flex gap-2">
             <Link
               href={`/order/p/${store.id}`}
