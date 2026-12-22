@@ -217,21 +217,23 @@ export default function DeliveryAddress({
       ) : (
         <>
           {!!info.spots?.length && (
-            <div>
-              <p className="mb-1.5 text-xs font-semibold text-ink-500">Nearby offices</p>
-              <div className="flex flex-wrap gap-2">
+            <details className="group rounded-xl bg-white shadow-sm">
+              <summary className="flex min-h-12 cursor-pointer list-none items-center gap-3 px-4 text-sm font-bold text-ink-900 [&::-webkit-details-marker]:hidden">
+                <span className="flex-1">Deliver to a nearby office</span>
+                <svg viewBox="0 0 24 24" aria-hidden="true" className="h-5 w-5 shrink-0 text-ink-500 transition-transform group-open:rotate-180" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+                  <path d="m6 9 6 6 6-6" />
+                </svg>
+              </summary>
+              <ul className="max-h-52 divide-y divide-ink-100 overflow-y-auto border-t border-ink-100">
                 {info.spots.map((sp) => (
-                  <button
-                    key={`${sp.lat},${sp.lng},${sp.name}`}
-                    type="button"
-                    onClick={() => pickSpot(sp)}
-                    className="min-h-11 rounded-xl bg-white px-4 text-sm font-bold text-ink-900 shadow-sm active:scale-95"
-                  >
-                    {sp.name}
-                  </button>
+                  <li key={`${sp.lat},${sp.lng},${sp.name}`}>
+                    <button type="button" onClick={() => pickSpot(sp)} className="block min-h-11 w-full px-4 py-2.5 text-left text-sm font-semibold text-ink-900 active:bg-ink-50">
+                      {sp.name}
+                    </button>
+                  </li>
                 ))}
-              </div>
-            </div>
+              </ul>
+            </details>
           )}
           {last && (
             <button
