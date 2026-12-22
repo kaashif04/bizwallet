@@ -32,6 +32,13 @@ export type PreorderOffer = {
 
 const KL = "Asia/Kuala_Lumpur";
 
+// ["2026-12-25", "2026-12-26", "2027-01-02"] -> "25, 26 Dec, 2 Jan"; past three days "+2 more".
+export function shortDates(dates: string[]): string {
+  const days = dates.slice(0, 3).map((d) => dayLabel(d).split(" ").slice(1)); // ["25", "Dec"]
+  const text = days.map(([d, m], i) => (days[i + 1]?.[1] === m ? d : `${d}\u00a0${m}`)).join(", ");
+  return dates.length > 3 ? `${text} +${dates.length - 3}\u00a0more` : text;
+}
+
 // "2026-12-21" -> "Mon 21 Dec" (a calendar date: no time zone shift).
 export function dayLabel(date: string): string {
   return new Date(`${date}T12:00:00Z`).toLocaleDateString("en-GB", { timeZone: "UTC", weekday: "short", day: "numeric", month: "short" }).replace(",", "");
@@ -122,6 +129,9 @@ if (typeof process !== "undefined" && process.argv[1]?.endsWith("preorder.ts")) 
   eq(windowLabel("11:00-13:00"), "11:00am-1:00pm");
   eq(windowLabel("09:30-11:00"), "9:30-11:00am");
   eq(dayLabel("2026-12-21"), "Mon 21 Dec");
+  eq(shortDates(["2026-12-25", "2026-12-26", "2027-01-02"]), "25, 26\u00a0Dec, 2\u00a0Jan");
+  eq(shortDates(["2026-12-25"]), "25\u00a0Dec");
+  eq(shortDates(["2026-12-25", "2026-12-26", "2026-12-27", "2026-12-28", "2026-12-29"]), "25, 26, 27\u00a0Dec +2\u00a0more");
   eq(cutoffLabel("2026-12-20T12:00:00+00:00"), "Order by 8:00pm, Sun 20 Dec");
   eq(shortWindow("12:00-14:00"), "12-2pm");
   eq(shortWindow("17:00-19:00"), "5-7pm");

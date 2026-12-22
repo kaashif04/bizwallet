@@ -27,7 +27,7 @@ import DeliveryAddress, { emptyDelivery, fetchQuote, type DeliveryInfo, type Del
 import { useSheet } from "./useSheet";
 import SheetGrip, { sheetDrag } from "./SheetGrip";
 import ActiveOrders from "@/components/customer/ActiveOrders";
-import BannerCarousel from "./BannerCarousel";
+import OfferRows from "./OfferRows";
 import ViewCartBar from "./ViewCartBar";
 import { VegToggle, useVegOnly } from "./Veg";
 import OrderAgain from "./OrderAgain";
@@ -35,7 +35,6 @@ import { rebuild, type PastOrder } from "@/lib/reorder";
 import { CartUpsell, PairNudge, goesWith, type Suggestions } from "./Upsell";
 import DealsRow from "./DealsRow";
 import { Was } from "./Price";
-import PreorderCard from "./PreorderCard";
 import type { PreorderOffer } from "@/lib/preorder";
 import type { Deal } from "@/lib/deals";
 
@@ -358,6 +357,11 @@ export default function GuestOrder(
         }
       : "guest";
 
+  // Same rules as the cart: pickup pays online; a table does by default, unless the order is under the online minimum.
+  const payMin = Number(menu.tax.online_pay_min ?? 0);
+  const paysOnline = !props.token || ((props.onlinePay ?? true) && !(cart.totalItems > 0 && cart.totalPrice < payMin));
+  const codeHow = !paysOnline ? "counter" : !loyalty ? null : loyalty.member ? "auto" : "signin";
+
   return (
     <div className="min-h-dvh bg-ink-50">
       {/* Came back to the menu with an order on the go: one tap to follow it. */}
@@ -410,22 +414,17 @@ export default function GuestOrder(
           )
         }
         intro={
-          (preorders.length > 0 || onMenu.length > 0 || banners.length > 0) && (
-            <>
-              {preorders.map((o, i) => (
-                <PreorderCard key={o.id} offer={o} outletId={menu.outlet.id} first={i === 0} />
-              ))}
-              <DealsRow
-                deals={onMenu}
-                onDish={(id) => {
-                  const i = byId.get(id);
-                  if (i && i.isAvailable !== false) setSheetItem(i);
-                }}
-                onCategory={(id) => jumpToCategory(shown, id)}
-              />
-              <BannerCarousel banners={banners} branches={[]} pickupOpen={false} outletId={menu.outlet.id} browseOnly />
-            </>
-          )
+          <>
+            <OfferRows preorders={preorders} banners={banners} outletId={menu.outlet.id} table={!!props.token} code={codeHow} />
+            <DealsRow
+              deals={onMenu}
+              onDish={(id) => {
+                const i = byId.get(id);
+                if (i && i.isAvailable !== false) setSheetItem(i);
+              }}
+              onCategory={(id) => jumpToCategory(shown, id)}
+            />
+          </>
         }
       />
 

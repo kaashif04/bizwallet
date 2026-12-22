@@ -199,9 +199,9 @@ export default function MenuView({
 // Where one menu starts in the long scroll.
 function GroupBanner({ name }: { name: string }) {
   return (
-    <div className="mb-6 flex items-center gap-4 rounded-3xl bg-accent-50 px-5 py-3.5">
-      <span aria-hidden="true" className="h-10 w-1.5 shrink-0 rounded-full bg-accent-600" />
-      <span className="min-w-0 text-2xl font-bold leading-tight tracking-[-0.02em] text-ink-900">{name}</span>
+    <div className="mb-2 flex min-h-7 items-center gap-2 px-1">
+      <span aria-hidden="true" className="h-[18px] w-1 shrink-0 rounded-full bg-accent-600" />
+      <span className="min-w-0 text-[17px] font-semibold leading-tight tracking-[-0.01em] text-accent-700">{name}</span>
     </div>
   );
 }

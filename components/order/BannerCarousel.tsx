@@ -15,13 +15,11 @@ export default function BannerCarousel({
   branches,
   pickupOpen,
   outletId,
-  browseOnly,
 }: {
   banners: Banner[];
   branches: PickupOutlet[];
   pickupOpen: boolean;
-  outletId?: string; // only this outlet's banners (its menu or home page)
-  browseOnly?: boolean; // on the menu already: no "order" tap
+  outletId?: string; // only this outlet's banners
 }) {
   const router = useRouter();
   // Happy-hour banners come and go: re-read when the app returns to the
@@ -72,7 +70,7 @@ export default function BannerCarousel({
 
   const pause = () => (pausedUntil.current = Date.now() + 8000);
   const open = (b: Banner) => {
-    if (b.action !== "order" || browseOnly) return;
+    if (b.action !== "order") return;
     // A company-wide offer shown at one restaurant is about that restaurant.
     const branch = branches.find((x) => x.id === (b.outlet_id ?? outletId));
     if (branch?.pickup && pickupOpen && branch.open_now !== false) router.push(`/order/p/${branch.id}`);
@@ -105,7 +103,7 @@ export default function BannerCarousel({
               />
             )}
             <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/45 to-black/5" />
-            {b.action === "order" && !browseOnly && (
+            {b.action === "order" && (
               <button type="button" onClick={() => open(b)} className="absolute inset-0" aria-label={`${b.title}. Order now`} />
             )}
             <span className="pointer-events-none absolute right-3 top-3 flex gap-1.5">

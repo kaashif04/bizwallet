@@ -287,6 +287,14 @@ export default async function StorePage({
             </nav>
           )}
 
+          {(bannerData ?? []).length > 0 && (
+            // No carousel left (its hours just ended): no heading on its own either.
+            <section className="[&:not(:has([aria-roledescription=carousel]))]:hidden">
+              <SectionTitle>Offers</SectionTitle>
+              <BannerCarousel banners={bannerData as Banner[]} branches={[store]} pickupOpen={canPickup} outletId={store.id} />
+            </section>
+          )}
+
           {/* A member's card is the wallet, so it leads, with Order again under it; then the deals
               (each opens its dish or category). Without a card, deals lead and the join card follows. */}
           {!carded && dealsRow}
@@ -351,13 +359,6 @@ export default async function StorePage({
           ) : null}
 
           {carded && dealsRow}
-
-          {(bannerData ?? []).length > 0 && (
-            <section>
-              <SectionTitle>Offers</SectionTitle>
-              <BannerCarousel banners={bannerData as Banner[]} branches={[store]} pickupOpen={canPickup} outletId={store.id} />
-            </section>
-          )}
 
           <DishRails mine={dishes.mine} popular={dishes.popular} href={dishHref} />
 
