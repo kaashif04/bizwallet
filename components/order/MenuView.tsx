@@ -155,7 +155,8 @@ export default function MenuView({
 
       {/* Menu sections (kept mounted under a search, so the category bar's positions survive) */}
       <div className={`space-y-9 px-5 pb-44 pt-6 ${query !== null ? "hidden" : ""}`}>
-        {filter}
+        {/* Notices and the veg switch sit together, not a full section gap apart. */}
+        {filter && <div className="space-y-3">{filter}</div>}
         {intro}
         {categories.map((cat) => (
           <section

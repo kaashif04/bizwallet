@@ -677,6 +677,13 @@ function CartReview({
   const paid = (shown.total ?? shown.sub - shown.disc + shown.service + shown.sst) + deliveryFee + smallFee;
   const earns = pointsPerRm !== null ? Math.floor(paid * pointsPerRm) : 0;
 
+  // Centre it above the pinned Pay bar (plain focus() can leave it behind the bar).
+  const toField = (id: string) => {
+    const el = document.getElementById(id);
+    el?.scrollIntoView({ block: "center", behavior: "smooth" });
+    el?.focus({ preventScroll: true });
+  };
+
   async function place() {
     if (shut) return setError(closed!.ahead ? "Choose a pickup time." : closed!.text);
     // No details is fine, but then it's paid at the counter (pickup can't be).
@@ -684,10 +691,16 @@ function CartReview({
       if (!ds.quote) return setError(ds.quoting ? "Getting the delivery price. One moment." : ds.error ?? "Choose your delivery address first.");
       if (!ds.name.trim() || !phoneOk(ds.phone)) return setError("Add a name and phone number for the driver.");
       if (ownRider && !riderOut && !deliverAt) return setError("Choose a delivery time.");
-    } else if (guest && payNow && (!name.trim() || !phoneOk(phone)))
+    } else if (guest && payNow && (!name.trim() || !phoneOk(phone))) {
+      // Take them to the field that's missing, not just a message by the button.
+      toField(name.trim() ? "guest-phone" : "guest-name");
       return setError(pickup ? "Add your name and phone number to pay." : "Add your name and phone number to pay now, or choose Pay at counter.");
+    }
     // Same check as the bill page's: a bad address would be saved and refill every form.
-    if (guest && email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) return setError("Check your email address.");
+    if (guest && email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+      toField("guest-email");
+      return setError("Check your email address.");
+    }
     setPlacing(true);
     setError(null);
     // A phone whose party has left this table: the page turns into "visit ended".
@@ -950,10 +963,13 @@ function CartReview({
           </div>
         )}
 
-        <details className="group mt-3 rounded-2xl bg-ink-50 px-4 py-1" open={!!(note || name)}>
-          <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between text-sm font-bold text-ink-800">
-            {memberName || guest ? "Note for the kitchen" : "Your name or a note for the kitchen"}
-            <span aria-hidden="true" className="text-ink-500 transition group-open:rotate-90">›</span>
+        {/* A quiet link like each dish's "Add a note"; it only becomes a box once opened. */}
+        <details className="group mt-1 rounded-2xl open:mt-3 open:bg-ink-50 open:px-4 open:py-1" open={!!(note || (!memberName && !guest && name))}>
+          <summary className="flex min-h-11 cursor-pointer list-none items-center gap-1.5 text-sm font-semibold text-accent-700 group-open:font-bold group-open:text-ink-800 [&::-webkit-details-marker]:hidden">
+            <svg viewBox="0 0 16 16" className="h-4 w-4 shrink-0 group-open:hidden" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M10.5 2.5l3 3L6 13H3v-3l7.5-7.5z" />
+            </svg>
+            {memberName || guest ? "Note for the whole order" : "Your name or a note for the kitchen"}
           </summary>
           {!memberName && !guest && (
             <label className="block pb-3">
@@ -969,18 +985,60 @@ function CartReview({
             </label>
           )}
           <label className="block pb-3">
-            <span className="mb-1.5 block text-sm font-medium text-slate-700">Note for the kitchen</span>
+            <span className={memberName || guest ? "sr-only" : "mb-1.5 block text-sm font-medium text-slate-700"}>Note for the kitchen</span>
             <textarea
               value={note}
               onChange={(e) => setNote(e.target.value)}
               maxLength={200}
               rows={2}
-              className="w-full resize-none rounded-2xl border-2 border-slate-100 bg-white px-4 py-3 text-base outline-none transition focus:border-accent-500"
+              placeholder="e.g. Extra cutlery, sauce on the side"
+              className="w-full resize-none placeholder:text-ink-500 rounded-2xl border-2 border-slate-100 bg-white px-4 py-3 text-base outline-none transition focus:border-accent-500"
             />
           </label>
         </details>
 
         <CartUpsell items={upsell} currency={CURRENCY} onAdd={(i) => cart.add(i, 1, [])} />
+
+        {/* Before the total, so they're filled in by the time Pay is in view. */}
+        {guest && !isDelivery && (
+          <div className="mt-5 space-y-2 rounded-2xl bg-ink-50 p-4">
+            <p className="text-sm font-bold text-ink-800">Your details</p>
+            <p className="text-xs text-ink-500">{payNow ? "For your receipt and order updates." : "Optional when you pay at the counter."}</p>
+            <input
+              id="guest-name"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              maxLength={60}
+              autoComplete="name"
+              required={payNow}
+              placeholder={payNow ? "Name" : "Name (optional)"}
+              aria-label={payNow ? "Name (required to pay now)" : "Name (optional)"}
+              className="w-full rounded-xl bg-white px-4 py-3 text-base placeholder:text-ink-500"
+            />
+            <input
+              id="guest-phone"
+              value={phone}
+              onChange={(e) => setPhone(e.target.value)}
+              type="tel"
+              inputMode="tel"
+              autoComplete="tel"
+              required={payNow}
+              placeholder={payNow ? "Phone number" : "Phone number (optional)"}
+              aria-label={payNow ? "Phone number (required to pay now)" : "Phone number (optional)"}
+              className="w-full rounded-xl bg-white px-4 py-3 text-base placeholder:text-ink-500"
+            />
+            <input
+              id="guest-email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              type="email"
+              autoComplete="email"
+              placeholder="Email (optional)"
+              aria-label="Email (optional)"
+              className="w-full rounded-xl bg-white px-4 py-3 text-base placeholder:text-ink-500"
+            />
+          </div>
+        )}
 
         {payNow && signedIn && (
           <div className="mt-5">
@@ -1206,43 +1264,6 @@ function CartReview({
               ))}
             </div>
           </fieldset>
-        )}
-
-        {guest && !isDelivery && (
-          <div className="mt-4 space-y-2 rounded-2xl bg-ink-50 p-4">
-            <p className="text-sm font-bold text-ink-800">Your details</p>
-            {!payNow && <p className="text-xs text-ink-500">Optional when you pay at the counter.</p>}
-            <input
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              maxLength={60}
-              autoComplete="name"
-              required={payNow}
-              placeholder={payNow ? "Name" : "Name (optional)"}
-              aria-label={payNow ? "Name (required to pay now)" : "Name (optional)"}
-              className="w-full rounded-xl bg-white px-4 py-3 text-base placeholder:text-ink-500"
-            />
-            <input
-              value={phone}
-              onChange={(e) => setPhone(e.target.value)}
-              type="tel"
-              inputMode="tel"
-              autoComplete="tel"
-              required={payNow}
-              placeholder={payNow ? "Phone number" : "Phone number (optional)"}
-              aria-label={payNow ? "Phone number (required to pay now)" : "Phone number (optional)"}
-              className="w-full rounded-xl bg-white px-4 py-3 text-base placeholder:text-ink-500"
-            />
-            <input
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              type="email"
-              autoComplete="email"
-              placeholder="Email (optional)"
-              aria-label="Email (optional)"
-              className="w-full rounded-xl bg-white px-4 py-3 text-base placeholder:text-ink-500"
-            />
-          </div>
         )}
 
         {earns > 0 && (
