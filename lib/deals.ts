@@ -26,8 +26,15 @@ export function dealBadge(d: Pick<Deal, "kind" | "value">): string {
   return d.kind === "percent" ? `${v}% off` : `RM${Number.isInteger(v) ? v : v.toFixed(2)} off`;
 }
 
+// The dish whose price a card prints: a dish deal's own dish, else the category's cheapest.
+export const dealDish = (d: Deal): DealItem | undefined =>
+  d.menu_item_id ? d.items.find((i) => i.id === d.menu_item_id) ?? d.items[0] : [...d.items].sort((a, b) => a.price - b.price)[0];
+
+// Cheapest card first: a phone fits about two. Ties keep the server's order; a deal with no dish goes last.
+export const byPrice = (deals: Deal[]) => [...deals].sort((a, b) => (dealDish(a)?.price ?? Infinity) - (dealDish(b)?.price ?? Infinity));
+
 // A deal on one dish is headed by the dish: several can share one owner's title ("Dine-in 20% off").
 // A category deal: the owner's title, else "20% off Tofu".
 export const dealTitle = (d: Deal) =>
-  (d.menu_item_id && (d.items.find((i) => i.id === d.menu_item_id) ?? d.items[0])?.name) ||
+  (d.menu_item_id && dealDish(d)?.name) ||
   (d.title ?? `${dealBadge(d)} ${d.category ?? d.items[0]?.name ?? ""}`.trim());

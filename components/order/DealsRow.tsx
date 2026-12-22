@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { currencySymbol } from "@/lib/format";
-import { dealBadge, dealTitle, type Deal } from "@/lib/deals";
+import { byPrice, dealBadge, dealDish, dealTitle, type Deal } from "@/lib/deals";
 import { endsLabel } from "@/lib/hours";
 import { SectionTitle } from "@/components/customer/ui";
 import { Was } from "./Price";
@@ -31,11 +31,10 @@ export default function DealsRow({
     <section>
       <SectionTitle>Deals</SectionTitle>
       <ul className="-mx-4 flex snap-x snap-mandatory scroll-px-4 gap-3 overflow-x-auto overflow-y-hidden overscroll-x-contain px-4 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-        {deals.map((d) => {
-          const dish = d.menu_item_id ? d.items.find((i) => i.id === d.menu_item_id) ?? d.items[0] : null;
+        {byPrice(deals).map((d) => {
           // A category deal leads with its cheapest dish (and a photo, if any has one).
-          const cheapest = [...d.items].sort((a, b) => a.price - b.price)[0];
-          const shown = dish ?? cheapest;
+          const shown = dealDish(d);
+          const dish = d.menu_item_id ? shown : null;
           const photo = dish?.image_url ?? d.items.find((i) => i.image_url)?.image_url ?? null;
           const dineIn = d.items.every((i) => i.dine_in_only);
           const title = dealTitle(d);
@@ -67,16 +66,18 @@ export default function DealsRow({
                 <span className="line-clamp-2 text-[15px] font-bold leading-snug text-ink-900 [text-wrap:balance]">{title}</span>
                 {/* The owner's own words, under the dish they're about. */}
                 {dish && d.title && d.title !== title && <span className="mt-0.5 block truncate text-xs text-ink-500">{d.title}</span>}
-                <span className="mt-1 flex items-baseline gap-x-1.5 overflow-hidden whitespace-nowrap text-sm tabular-nums">
-                  <span className="font-bold text-brand-700">
-                    {!dish && d.items.length > 1 ? "From " : ""}
-                    {money(shown.price)}
+                {shown && (
+                  <span className="mt-1 flex items-baseline gap-x-1.5 overflow-hidden whitespace-nowrap text-sm tabular-nums">
+                    <span className="font-bold text-brand-700">
+                      {!dish && d.items.length > 1 ? "From " : ""}
+                      {money(shown.price)}
+                    </span>
+                    {/* "From RM24.40" plus a struck price doesn't fit a card; the badge already says the saving. */}
+                    {(dish || d.items.length === 1) && (
+                      <Was>{money(shown.regular_price)}</Was>
+                    )}
                   </span>
-                  {/* "From RM24.40" plus a struck price doesn't fit a card; the badge already says the saving. */}
-                  {(dish || d.items.length === 1) && (
-                    <Was>{money(shown.regular_price)}</Was>
-                  )}
-                </span>
+                )}
                 <Ends at={d.ends_at} />
               </span>
             </>
