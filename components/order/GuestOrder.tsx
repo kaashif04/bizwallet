@@ -12,7 +12,7 @@ import { currencySymbol } from "@/lib/format";
 import { pickSummary, type MenuItem } from "@/lib/order-types";
 import type { VariantGroup } from "@/lib/menu-variants";
 import DishNote from "./DishNote";
-import { retry, plain, safeFetch, guestLabel, loadContact, outletLogos, phoneOk, saveClaimToken, saveContact, toMenu, toOrderItem, type Banner, type GuestMenu, type PickupOutlet } from "@/lib/guest-order";
+import { retry, plain, safeFetch, guestLabel, loadContact, outletLogos, allows, phoneOk, saveClaimToken, saveContact, toMenu, toOrderItem, type Banner, type GuestMenu, type OrderType, type PickupOutlet } from "@/lib/guest-order";
 import type { AccountState } from "./AccountChip";
 import { rememberPlace } from "@/lib/place";
 import { storeNames } from "@/lib/places";
@@ -120,6 +120,13 @@ export default function GuestOrder(
       document.removeEventListener("visibilitychange", refresh);
     };
   }, [supabase, menuOutlet, setBanners]);
+
+  // Pickup or delivery, chosen in the cart; the offers follow it. A WhatsApp link with ?delivery=1
+  // starts on delivery (read before the effect below strips the query).
+  const [mode, setMode] = useState<"pickup" | "delivery">("pickup");
+  useEffect(() => {
+    if (location.search.includes("delivery=1") || location.pathname.endsWith("/delivery")) setMode("delivery");
+  }, []);
 
   // The bottom bar's cart button (or ?cart=1 from another page) opens the order.
   useEffect(() => {
@@ -357,6 +364,12 @@ export default function GuestOrder(
         }
       : "guest";
 
+  // Closed now: only the own rider (nearby addresses, a time picked) delivers; Lalamove waits till it opens.
+  const canDeliver = !!delivery && (!props.closed || !!delivery.own_km);
+  const orderType: OrderType = props.token ? "dine_in" : mode === "delivery" && canDeliver ? "delivery" : "takeaway";
+  // A promo code can be for some order types only: the others don't hear of its offer.
+  const offers = banners.filter((b) => allows(b, orderType));
+
   // Same rules as the cart: pickup pays online; a table does by default, unless the order is under the online minimum.
   const payMin = Number(menu.tax.online_pay_min ?? 0);
   const paysOnline = !props.token || ((props.onlinePay ?? true) && !(cart.totalItems > 0 && cart.totalPrice < payMin));
@@ -415,7 +428,7 @@ export default function GuestOrder(
         }
         intro={
           <>
-            <OfferRows preorders={preorders} banners={banners} outletId={menu.outlet.id} table={!!props.token} code={codeHow} />
+            <OfferRows preorders={preorders} banners={offers} outletId={menu.outlet.id} table={!!props.token} code={codeHow} />
             <DealsRow
               deals={onMenu}
               onDish={(id) => {
@@ -467,7 +480,10 @@ export default function GuestOrder(
             prepMinutes={props.prepMinutes ?? null}
             pointsPerRm={loyalty?.pointsPerRm ?? null}
             companyId={loyalty?.companyId ?? null}
-            banners={banners}
+            banners={offers}
+            orderType={orderType}
+            canDeliver={canDeliver}
+            onMode={setMode}
             upsell={goesWith(cart.lines.map((l) => l.item), suggestions, oneTap, 4)}
             missingBase={missingBase}
             onClose={() => setReviewing(false)}
@@ -498,6 +514,9 @@ function CartReview({
   pointsPerRm,
   companyId,
   banners,
+  orderType,
+  canDeliver,
+  onMode,
   onClose,
   onPlaced,
 }: {
@@ -512,7 +531,10 @@ function CartReview({
   missingBase: { item: MenuItem; groups: VariantGroup[] } | null;
   pointsPerRm: number | null;
   companyId: string | null;
-  banners: Banner[];
+  banners: Banner[]; // only those that allow this order type
+  orderType: OrderType;
+  canDeliver: boolean;
+  onMode: (mode: "pickup" | "delivery") => void;
   onClose: () => void;
   onPlaced: (id: string, paid?: boolean) => void;
 }) {
@@ -575,10 +597,6 @@ function CartReview({
   const [note, setNote] = useState("");
   const [pickupAt, setPickupAt] = useState<string | null>(null); // null = now
   const [deliverAt, setDeliverAt] = useState<string | null>(null); // own rider only; null = as soon as possible
-  // Delivery (pickup menus at branches that deliver). A WhatsApp link with ?delivery=1 starts on it.
-  const [mode, setMode] = useState<"pickup" | "delivery">(() =>
-    typeof location !== "undefined" && (location.search.includes("delivery=1") || location.pathname.endsWith("/delivery")) ? "delivery" : "pickup"
-  );
   const [ds, setDs] = useState<DeliveryState>(() => emptyDelivery());
   const [slotsRefresh, setSlotsRefresh] = useState(0);
   const [placing, setPlacing] = useState(false);
@@ -587,9 +605,7 @@ function CartReview({
   const requestId = useRef<string | null>(null);
 
   const pickup = !token;
-  // Closed now: only the own rider (nearby addresses, a time picked) delivers; Lalamove waits till it opens.
-  const canDeliver = !!delivery && (!closed || !!delivery.own_km);
-  const isDelivery = pickup && mode === "delivery" && canDeliver;
+  const isDelivery = orderType === "delivery";
   const ownRider = isDelivery && !!ds.quote?.own; // Lalamove is as soon as possible only
   const riderOut = !closed && delivery?.own_now !== false; // false: the own rider isn't delivering now, so a time must be chosen
   // Same rule as guest_place_order: free when the food comes to the branch's "free above".
@@ -682,10 +698,10 @@ function CartReview({
     choose({ own: null, off: [...choice.off, code] });
   };
   const fees = deliveryFee + smallFee;
-  const cartKey = JSON.stringify(quoteItems);
+  const cartKey = JSON.stringify([orderType, quoteItems]); // a code can be for pickup or delivery only
   const checkCode = async (code: string, auto: boolean) => {
     const { data, error } = await supabase.rpc("guest_check_promo", {
-      p_payload: { ...(token ? { table_token: token } : { outlet_id: menu.outlet.id }), code, items: quoteItems },
+      p_payload: { ...(token ? { table_token: token } : { outlet_id: menu.outlet.id, order_type: orderType }), code, items: quoteItems },
     });
     return { quote: error ? null : { ...(data as Quote), auto, key: cartKey }, error };
   };
@@ -715,7 +731,7 @@ function CartReview({
   // Keep the discount right as the cart, the payment and the offers change: re-price the customer's
   // own code, else use the banner code that takes off the most.
   useEffect(() => {
-    if (!payNow || !signedIn || placing || cartKey === "[]") return;
+    if (!payNow || !signedIn || placing || !quoteItems.length) return;
     if (choice.own && applied?.code === choice.own && applied.key === cartKey) return;
     let live = true;
     const t = window.setTimeout(async () => {
@@ -940,8 +956,9 @@ function CartReview({
                 aria-checked={(isDelivery ? "delivery" : "pickup") === m}
                 disabled={m === "delivery" && !canDeliver}
                 onClick={() => {
-                  setMode(m);
+                  onMode(m);
                   setError(null);
+                  setPromoError(null); // a refusal was about the other one
                 }}
                 className={`min-h-11 rounded-full text-sm font-bold leading-tight transition disabled:opacity-60 ${
                   (isDelivery ? "delivery" : "pickup") === m ? "bg-white text-ink-900 shadow-sm ring-1 ring-ink-200" : "text-ink-500"

@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { AnimatePresence, motion } from "framer-motion";
-import type { Banner, PickupOutlet } from "@/lib/guest-order";
+import { allows, type Banner, type PickupOutlet } from "@/lib/guest-order";
 import { clock, windowState } from "@/lib/hours";
 import { useKlMinutes } from "@/lib/use-kl-minutes";
 
@@ -44,6 +44,8 @@ export default function BannerCarousel({
   // On now first, then the ones still to start today; one that's over for today drops off.
   const now = useKlMinutes();
   const state = (b: Banner) => windowState(b.show_from, b.show_until, now);
+  // A dine-in only offer still shows here, but it leads nowhere: the button opens the pickup menu.
+  const toGo = (b: Banner) => allows(b, "takeaway") || allows(b, "delivery");
   const banners = [...listed.filter((b) => state(b) === "on"), ...listed.filter((b) => state(b) === "before")];
   const track = useRef<HTMLDivElement>(null);
   const [index, setIndex] = useState(0);
@@ -103,7 +105,7 @@ export default function BannerCarousel({
               />
             )}
             <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/45 to-black/5" />
-            {b.action === "order" && (
+            {b.action === "order" && toGo(b) && (
               <button type="button" onClick={() => open(b)} className="absolute inset-0" aria-label={`${b.title}. Order now`} />
             )}
             <span className="pointer-events-none absolute right-3 top-3 flex gap-1.5">
@@ -122,7 +124,7 @@ export default function BannerCarousel({
               {b.outlet && <p className="text-2xs font-semibold uppercase tracking-[0.14em] text-on/80">{b.outlet}</p>}
               <p className="mt-0.5 text-xl font-bold leading-tight [text-wrap:balance]">{b.title}</p>
               {b.subtitle && <p className="mt-1 line-clamp-2 text-sm text-on/85">{b.subtitle}</p>}
-              {b.promo_code && <PromoChip code={b.promo_code} />}
+              {b.promo_code && <PromoChip code={b.promo_code} hint={toGo(b) ? "Tap to copy" : "Dine-in only"} />}
             </div>
           </div>
         ))}
@@ -155,7 +157,7 @@ export default function BannerCarousel({
   );
 }
 
-function PromoChip({ code }: { code: string }) {
+function PromoChip({ code, hint }: { code: string; hint: string }) {
   const [copied, setCopied] = useState(false);
   return (
     <button
@@ -183,7 +185,7 @@ function PromoChip({ code }: { code: string }) {
           {copied ? "Copied" : code}
         </motion.span>
       </AnimatePresence>
-      {!copied && <span className="font-medium normal-case tracking-normal text-on/80">Tap to copy</span>}
+      {!copied && <span className="font-medium normal-case tracking-normal text-on/80">{hint}</span>}
     </button>
   );
 }

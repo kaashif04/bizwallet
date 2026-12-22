@@ -411,7 +411,10 @@ export type Banner = {
   ends_on: string | null; // YYYY-MM-DD
   show_from?: string | null; // "HH:MM" Malaysia time, daily window (may cross midnight); null = all day
   show_until?: string | null;
+  order_types?: string[] | null; // the order types its promo code is for; null = every order
 };
+export type OrderType = "dine_in" | "takeaway" | "delivery";
+export const allows = (b: Banner, type: OrderType) => !b.order_types || b.order_types.includes(type);
 
 // `outlets` is company-private in BizEazy POS, so members can't read it directly.
 // guest_list_outlets lists every branch with online ordering on.
