@@ -100,3 +100,14 @@ export function nextDeliveryStart(windows: string[] | undefined, now = klNow()):
   const next = starts.find((t) => t > hhmm);
   return next ? `at ${clock(next)}` : `tomorrow at ${clock(starts[0])}`;
 }
+
+// Minutes since midnight in Malaysia (UTC+8 all year).
+export const klMinutes = (now = Date.now()) => (Math.floor(now / 60_000) + 480) % 1440;
+
+// Where a daily "HH:MM" window stands. No window = always on; it may cross midnight ("22:00" to "02:00").
+export function windowState(from: string | null | undefined, until: string | null | undefined, now: number): "on" | "before" | "over" {
+  if (!from || !until) return "on";
+  const [f, u] = [minutes(from), minutes(until)];
+  if (f < u) return now < f ? "before" : now < u ? "on" : "over";
+  return now >= f || now < u ? "on" : "before";
+}

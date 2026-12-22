@@ -5,6 +5,8 @@ import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { AnimatePresence, motion } from "framer-motion";
 import type { Banner, PickupOutlet } from "@/lib/guest-order";
+import { clock, windowState } from "@/lib/hours";
+import { useKlMinutes } from "@/lib/use-kl-minutes";
 
 // Owner banners and offers from BizPos: swipe (native scroll-snap), auto-
 // advance every 5s unless touched or the person prefers reduced motion.
@@ -24,7 +26,7 @@ export default function BannerCarousel({
   const router = useRouter();
   // Happy-hour banners come and go: re-read when the app returns to the
   // foreground, and when the earliest shown window ends.
-  const [banners, setBanners] = useState(initial);
+  const [listed, setBanners] = useState(initial);
   useEffect(() => setBanners(initial), [initial]);
   const reload = useCallback(() => {
     createClient()
@@ -34,13 +36,17 @@ export default function BannerCarousel({
   useEffect(() => {
     const onShow = () => document.visibilityState === "visible" && reload();
     document.addEventListener("visibilitychange", onShow);
-    const ends = banners.filter((b) => b.show_until).map((b) => minutesUntil(b.show_until!));
+    const ends = listed.filter((b) => b.show_until).map((b) => minutesUntil(b.show_until!));
     const t = ends.length ? window.setTimeout(reload, Math.min(...ends) * 60_000 + 5_000) : undefined;
     return () => {
       document.removeEventListener("visibilitychange", onShow);
       window.clearTimeout(t);
     };
-  }, [banners, reload]);
+  }, [listed, reload]);
+  // On now first, then the ones still to start today; one that's over for today drops off.
+  const now = useKlMinutes();
+  const state = (b: Banner) => windowState(b.show_from, b.show_until, now);
+  const banners = [...listed.filter((b) => state(b) === "on"), ...listed.filter((b) => state(b) === "before")];
   const track = useRef<HTMLDivElement>(null);
   const [index, setIndex] = useState(0);
   const pausedUntil = useRef(0);
@@ -105,7 +111,7 @@ export default function BannerCarousel({
             <span className="pointer-events-none absolute right-3 top-3 flex gap-1.5">
               {b.show_from && b.show_until && (
                 <span className="rounded-full bg-[#FFE3B3] px-2.5 py-1 text-2xs font-bold text-[#7A2E12]">
-                  {clock12(b.show_from)}–{clock12(b.show_until)}
+                  {state(b) === "on" ? `On now · till ${clock(b.show_until)}` : `Today from ${clock(b.show_from)}`}
                 </span>
               )}
               {endsSoon(b.ends_on) && (
@@ -182,12 +188,6 @@ function PromoChip({ code }: { code: string }) {
       {!copied && <span className="font-medium normal-case tracking-normal text-on/80">Tap to copy</span>}
     </button>
   );
-}
-
-// "15:00" -> "3pm", "18:30" -> "6:30pm".
-export function clock12(hhmm: string): string {
-  const [h, m] = hhmm.split(":").map(Number);
-  return `${h % 12 || 12}${m ? `:${String(m).padStart(2, "0")}` : ""}${h < 12 ? "am" : "pm"}`;
 }
 
 // Minutes from now (Malaysia time) until a daily "HH:MM", wrapping past midnight.

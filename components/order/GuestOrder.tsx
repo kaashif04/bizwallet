@@ -6,6 +6,8 @@ import { useRouter } from "next/navigation";
 import { AnimatePresence, motion, useDragControls } from "framer-motion";
 import { createClient } from "@/lib/supabase/client";
 import { useKept } from "@/lib/kept";
+import { windowState } from "@/lib/hours";
+import { useKlMinutes } from "@/lib/use-kl-minutes";
 import { currencySymbol } from "@/lib/format";
 import { pickSummary, type MenuItem } from "@/lib/order-types";
 import type { VariantGroup } from "@/lib/menu-variants";
@@ -101,6 +103,25 @@ export default function GuestOrder(
     };
   }, [supabase, props.token, props.outletId]);
 
+  // This outlet's offers (guests too), re-read the same way: a happy hour can start while the menu is open.
+  const menuOutlet = menu?.outlet.id;
+  useEffect(() => {
+    if (!menuOutlet) return;
+    const refresh = () => {
+      if (document.visibilityState !== "visible") return;
+      supabase
+        .rpc("wallet_banners", { p_outlet: menuOutlet })
+        .then(({ data }) => Array.isArray(data) && setBanners(data as Banner[]));
+    };
+    refresh();
+    const t = window.setInterval(refresh, 60_000);
+    document.addEventListener("visibilitychange", refresh);
+    return () => {
+      window.clearInterval(t);
+      document.removeEventListener("visibilitychange", refresh);
+    };
+  }, [supabase, menuOutlet, setBanners]);
+
   // The bottom bar's cart button (or ?cart=1 from another page) opens the order.
   useEffect(() => {
     const open = () => setReviewing(true);
@@ -123,10 +144,6 @@ export default function GuestOrder(
         setMenu(m);
         rememberPlace(m.outlet.id);
         outletLogos(supabase).then((logos) => setLogoUrl(logos[m.outlet.id] ?? null));
-        // This outlet's offers (guests too); no "order" tap, they're already on its menu.
-        supabase
-          .rpc("wallet_banners", { p_outlet: m.outlet.id })
-          .then(({ data }) => setBanners((data ?? []) as Banner[]));
         supabase
           .rpc("wallet_deals", { p_outlet: m.outlet.id })
           .then(({ data }) => setDeals((data ?? []) as Deal[]));
@@ -451,6 +468,7 @@ export default function GuestOrder(
             prepMinutes={props.prepMinutes ?? null}
             pointsPerRm={loyalty?.pointsPerRm ?? null}
             companyId={loyalty?.companyId ?? null}
+            banners={banners}
             upsell={goesWith(cart.lines.map((l) => l.item), suggestions, oneTap, 4)}
             missingBase={missingBase}
             onClose={() => setReviewing(false)}
@@ -480,6 +498,7 @@ function CartReview({
   missingBase,
   pointsPerRm,
   companyId,
+  banners,
   onClose,
   onPlaced,
 }: {
@@ -494,6 +513,7 @@ function CartReview({
   missingBase: { item: MenuItem; groups: VariantGroup[] } | null;
   pointsPerRm: number | null;
   companyId: string | null;
+  banners: Banner[];
   onClose: () => void;
   onPlaced: (id: string, paid?: boolean) => void;
 }) {
@@ -634,32 +654,99 @@ function CartReview({
   // Promo code, for orders paid here (at the counter, staff apply it). The server
   // prices it exactly as the POS will (discount before service charge and SST).
   type Quote = { code: string; label: string; subtotal: number; discount: number; service: number; sst: number; total: number };
+  type Applied = Quote & { auto: boolean; key: string }; // key: the cart it was priced for
   const [codeInput, setCodeInput] = useState("");
-  const [promo, setPromo] = useState<Quote | null>(null);
+  const [applied, setApplied] = useState<Applied | null>(null);
   const [promoBusy, setPromoBusy] = useState(false);
   const [promoError, setPromoError] = useState<string | null>(null);
+  const [ended, setEnded] = useState<string | null>(null); // the automatic code the restaurant just refused
+  // The customer's own code, and the ones they took off, for this order: closing the cart or a reload keeps them.
+  const choiceKey = `bw_promo:${token ?? menu.outlet.id}`;
+  const [choice, setChoice] = useState<{ own: string | null; off: string[] }>(() => {
+    try {
+      return JSON.parse(sessionStorage.getItem(choiceKey) ?? "") as { own: string | null; off: string[] };
+    } catch {
+      return { own: null, off: [] };
+    }
+  });
+  function choose(c: typeof choice | null) {
+    if (c) setChoice(c);
+    try {
+      if (c) sessionStorage.setItem(choiceKey, JSON.stringify(c));
+      else sessionStorage.removeItem(choiceKey);
+    } catch {
+      // Storage blocked: it still holds while the cart is open.
+    }
+  }
+  const takeOff = (code: string) => {
+    setApplied(null);
+    choose({ own: null, off: [...choice.off, code] });
+  };
+  const fees = deliveryFee + smallFee;
+  const cartKey = JSON.stringify(quoteItems);
+  const checkCode = async (code: string, auto: boolean) => {
+    const { data, error } = await supabase.rpc("guest_check_promo", {
+      p_payload: { ...(token ? { table_token: token } : { outlet_id: menu.outlet.id }), code, items: quoteItems },
+    });
+    return { quote: error ? null : { ...(data as Quote), auto, key: cartKey }, error };
+  };
   async function applyPromo(code: string) {
     if (!code.trim()) return;
     setPromoBusy(true);
     setPromoError(null);
-    const { data, error } = await supabase.rpc("guest_check_promo", {
-      p_payload: { ...(token ? { table_token: token } : { outlet_id: menu.outlet.id }), code, items: quoteItems },
-    });
+    const { quote, error } = await checkCode(code, false);
     setPromoBusy(false);
-    if (error) {
-      setPromo(null);
-      return setPromoError(plain(error.message));
-    }
-    setPromo(data as Quote);
+    if (!quote) return setPromoError(plain(error!.message));
+    setEnded(null);
+    setApplied(quote);
+    choose({ ...choice, own: quote.code });
     setCodeInput("");
   }
-  // The cart or how they pay changed: re-price the code, or drop it for the counter.
+  // Codes on banners that are on right now. The server may list a banner before it starts.
+  const klNow = useKlMinutes();
+  const onNow = Array.from(
+    new Set(
+      banners
+        .filter((b) => b.promo_code?.trim() && windowState(b.show_from, b.show_until, klNow) === "on")
+        .map((b) => b.promo_code!.replace(/\s/g, "").toUpperCase())
+    )
+  );
+  // Never a reward voucher: spending one is the member's call.
+  const autoCodes = onNow.filter((c) => !choice.off.includes(c) && !vouchers.some((v) => v.code === c)).join(",");
+  // Keep the discount right as the cart, the payment and the offers change: re-price the customer's
+  // own code, else use the banner code that takes off the most.
   useEffect(() => {
-    if (!promo) return;
-    if (!payNow) return setPromo(null);
-    applyPromo(promo.code);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [cart.totalPrice, payNow]);
+    if (!payNow || !signedIn || placing || cartKey === "[]") return;
+    if (choice.own && applied?.code === choice.own && applied.key === cartKey) return;
+    let live = true;
+    const t = window.setTimeout(async () => {
+      if (choice.own) {
+        const { quote, error } = await checkCode(choice.own, false);
+        if (!live) return;
+        setApplied(quote);
+        if (!quote) {
+          setPromoError(plain(error!.message));
+          choose({ ...choice, own: null });
+        }
+        return;
+      }
+      const quotes = await Promise.all(autoCodes.split(",").filter(Boolean).map((c) => checkCode(c, true)));
+      if (!live) return;
+      // Billplz takes RM1.00 or more: a code that goes under it would only block the order.
+      const best = quotes.reduce<Applied | null>(
+        (a, { quote: q }) => (q && Number(q.total) + fees >= 1 && Number(q.discount) > Number(a?.discount ?? 0) ? q : a),
+        null
+      );
+      setApplied(best);
+    }, 400);
+    return () => {
+      live = false;
+      window.clearTimeout(t);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- applied is what this sets
+  }, [cartKey, payNow, signedIn, placing, autoCodes, choice.own, fees]);
+  const promo = payNow && signedIn ? applied : null; // at the counter, staff apply it
+  const repricing = !!promo && promo.key !== cartKey; // the total on screen is the last cart's
   const shown = promo
     ? { sub: Number(promo.subtotal), disc: Number(promo.discount), service: Number(promo.service), sst: Number(promo.sst), total: Number(promo.total) as number | null }
     : { sub: cart.totalPrice, disc: 0, service, sst: 0, total: due };
@@ -703,6 +790,7 @@ function CartReview({
     }
     setPlacing(true);
     setError(null);
+    setEnded(null);
     // A phone whose party has left this table: the page turns into "visit ended".
     if (!(await visitOk())) return setPlacing(false);
     // Lalamove holds a price for 5 minutes. Nearly gone: get a new one, and if it went up,
@@ -750,15 +838,23 @@ function CartReview({
     if (error) {
       setPlacing(false);
       if (pickupAt || deliverAt) setSlotsRefresh((n) => n + 1); // the time may have just filled up
+      // They never typed this code, so no error about it: take it off and show the new total to confirm.
+      if (promo?.auto && /promo code|use this code/i.test(error.message)) {
+        takeOff(promo.code);
+        return setEnded(promo.code);
+      }
       // The menu changed after this page loaded: the database's own words are "X is not available for pickup. Please remove it or order it dine-in."
       const dineIn = /^(.+) is not available for pickup/.exec(error.message);
       return setError(dineIn ? `${dineIn[1]} is dine-in only. Take it out of your order, or order it at a table.` : plain(error.message));
     }
     requestId.current = null;
+    choose(null); // the next order starts fresh
     if (guest && phoneOk(payPhone)) contact();
     // The long form for pickup: /a1bistro/order would lose the status page's way home and prep time.
     saveClaimToken(data.id, data.claim_token, token ? window.location.pathname : `/order/p/${menu.outlet.id}`, signedIn ? 0 : earns);
     if (data.status !== "awaiting_payment") return onPlaced(data.id);
+    // Priced higher than the total they saw: the order page shows the amount, and they pay from there.
+    if (grand !== null && Number(data.amount_due) > grand + 0.005) return onPlaced(data.id);
 
     // Paying now (pickup always): the kitchen only sees it once paid.
     const res = await safeFetch("/api/pay", {
@@ -787,7 +883,10 @@ function CartReview({
 
   const leaving = useRef(false);
   useEffect(() => {
-    if (cart.totalItems === 0 && !leaving.current) onClose();
+    if (cart.totalItems > 0 || leaving.current) return;
+    choose(null);
+    onClose();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cart.totalItems, onClose]);
 
   return (
@@ -1042,25 +1141,39 @@ function CartReview({
 
         {payNow && signedIn && (
           <div className="mt-5">
-            {promo ? (
-              <div className="flex items-center gap-3 rounded-xl bg-emerald-50 px-4 py-2.5">
-                <span className="min-w-0 flex-1 text-sm">
-                  <span className="font-mono font-bold tracking-wider text-emerald-700">{promo.code}</span>
-                  <span className="text-emerald-700"> · {promo.label}</span>
+            {promo && (
+              <div className="flex items-center gap-3 rounded-xl bg-emerald-50 px-4 py-1.5" role="status">
+                <span className="min-w-0 flex-1 text-sm text-emerald-700">
+                  <span className="font-mono font-bold tracking-wider">{promo.code}</span>
+                  {promo.auto ? " applied automatically" : ` · ${promo.label}`}
+                  {promo.auto && (
+                    <span className="block text-xs tabular-nums">
+                      {promo.label}, you save {sym}
+                      {Number(promo.discount).toFixed(2)}
+                    </span>
+                  )}
                 </span>
-                <button type="button" onClick={() => setPromo(null)} className="shrink-0 text-sm font-bold text-emerald-700">
+                <button
+                  type="button"
+                  disabled={placing}
+                  onClick={() => takeOff(promo.code)}
+                  aria-label={`Remove ${promo.code}`}
+                  className="-mr-2 min-h-11 shrink-0 px-2 text-sm font-bold text-emerald-700 disabled:opacity-60"
+                >
                   Remove
                 </button>
               </div>
-            ) : (
-              <>
+            )}
+            {/* An automatic code leaves room for their own code or voucher. */}
+            {(!promo || promo.auto) && (
+              <div className={promo ? "mt-2" : ""}>
               {vouchers.length > 0 && (
                 <ul className="mb-2 space-y-2" aria-label="Your vouchers">
                   {vouchers.map((v) => (
                     <li key={v.code}>
                       <button
                         type="button"
-                        disabled={promoBusy}
+                        disabled={promoBusy || placing}
                         onClick={() => applyPromo(v.code)}
                         className="flex min-h-12 w-full items-center gap-3 rounded-2xl border-2 border-dashed border-emerald-500 bg-emerald-50 px-4 py-2 text-left transition active:scale-[0.98] disabled:opacity-60"
                       >
@@ -1098,13 +1211,13 @@ function CartReview({
                 />
                 <button
                   type="submit"
-                  disabled={!codeInput.trim() || promoBusy}
+                  disabled={!codeInput.trim() || promoBusy || placing}
                   className="shrink-0 rounded-xl bg-ink-900 px-4 text-sm font-bold text-ink-50 transition active:scale-95 disabled:opacity-40"
                 >
                   {promoBusy ? "…" : "Apply"}
                 </button>
               </form>
-              </>
+              </div>
             )}
             {promoError && (
               <p role="alert" className="mt-1.5 text-xs font-semibold text-rose-700">
@@ -1112,6 +1225,21 @@ function CartReview({
               </p>
             )}
           </div>
+        )}
+
+        {onNow.length > 0 && !payNow && (
+          <p className="mt-5 rounded-xl bg-emerald-50 px-4 py-3 text-sm text-emerald-700">
+            <span className="font-mono font-bold tracking-wider">{onNow[0]}</span> is on now. Tell staff when you pay.
+          </p>
+        )}
+        {onNow.length > 0 && payNow && guest && (
+          <button
+            type="button"
+            onClick={() => window.location.assign(`/login?redirect=${encodeURIComponent(`${location.pathname}?cart=1`)}`)}
+            className="mt-5 min-h-11 w-full rounded-xl bg-emerald-50 px-4 py-2 text-left text-sm font-semibold text-emerald-700 transition active:scale-[0.98]"
+          >
+            <span className="underline underline-offset-4">Sign in</span> to use <span className="font-mono font-bold tracking-wider">{onNow[0]}</span>
+          </button>
         )}
 
         {/* What the deals and the promo take off, in one line: the number people screenshot. */}
@@ -1233,7 +1361,7 @@ function CartReview({
                 : "Paid before it's made. The kitchen starts once you've paid."
             : payNow
               ? "Pay now and you can leave when you're done eating."
-              : `${belowPayMin ? `Orders under ${sym}${payMin.toFixed(2)} are paid at the counter. ${billPay ? `Once your orders here reach ${sym}${Number.isInteger(payMin) ? payMin : payMin.toFixed(2)}, you can pay online from your bill. ` : ""}` : ""}Pay at the counter when you're done. Have a promo or voucher code? Give it to staff when you pay.`}
+              : `${belowPayMin ? `Orders under ${sym}${payMin.toFixed(2)} are paid at the counter. ${billPay ? `Once your orders here reach ${sym}${Number.isInteger(payMin) ? payMin : payMin.toFixed(2)}, you can pay online from your bill. ` : ""}` : ""}Pay at the counter when you're done.${onNow.length ? "" : " Have a promo or voucher code? Give it to staff when you pay."}`}
         </p>
 
         {methods.length > 1 && (
@@ -1287,10 +1415,16 @@ function CartReview({
             {error}
           </p>
         )}
+        {ended && !error && (
+          <p role="alert" className="mb-3 rounded-xl bg-amber-50 px-4 py-2.5 text-sm text-amber-900">
+            {ended} can&apos;t be used any more, so we took it off.
+            {grand !== null && ` Your total is now ${sym}${grand.toFixed(2)}.`} Tap Pay to go ahead.
+          </p>
+        )}
         <button
           type="button"
           onClick={place}
-          disabled={placing || (shut && !closed!.ahead) || (isDelivery && !ds.quote)}
+          disabled={placing || promoBusy || repricing || (shut && !closed!.ahead) || (isDelivery && !ds.quote)}
           className="min-h-14 w-full rounded-full bg-brand-600 px-5 py-2 text-base font-bold leading-tight text-on shadow-sm transition hover:brightness-95 active:scale-[0.97] disabled:opacity-60"
         >
           {shut && !closed!.ahead
