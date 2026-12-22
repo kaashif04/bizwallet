@@ -38,6 +38,7 @@ export default function DealsRow({
           const shown = dish ?? cheapest;
           const photo = dish?.image_url ?? d.items.find((i) => i.image_url)?.image_url ?? null;
           const dineIn = d.items.every((i) => i.dine_in_only);
+          const title = dealTitle(d);
           const card = (
             <>
               <span className="relative block">
@@ -63,7 +64,9 @@ export default function DealsRow({
                 )}
               </span>
               <span className="mt-2.5 block px-1">
-                <span className="line-clamp-2 block text-[15px] font-bold leading-snug text-ink-900">{dealTitle(d)}</span>
+                <span className="line-clamp-2 text-[15px] font-bold leading-snug text-ink-900 [text-wrap:balance]">{title}</span>
+                {/* The owner's own words, under the dish they're about. */}
+                {dish && d.title && d.title !== title && <span className="mt-0.5 block truncate text-xs text-ink-500">{d.title}</span>}
                 <span className="mt-1 flex items-baseline gap-x-1.5 overflow-hidden whitespace-nowrap text-sm tabular-nums">
                   <span className="font-bold text-brand-700">
                     {!dish && d.items.length > 1 ? "From " : ""}

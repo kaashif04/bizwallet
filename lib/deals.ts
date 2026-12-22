@@ -26,5 +26,8 @@ export function dealBadge(d: Pick<Deal, "kind" | "value">): string {
   return d.kind === "percent" ? `${v}% off` : `RM${Number.isInteger(v) ? v : v.toFixed(2)} off`;
 }
 
-// The owner's title, else "20% off Tofu" (category) or "RM5 off Ma Po Tofu" (dish).
-export const dealTitle = (d: Deal) => d.title ?? `${dealBadge(d)} ${d.category ?? d.items[0]?.name ?? ""}`.trim();
+// A deal on one dish is headed by the dish: several can share one owner's title ("Dine-in 20% off").
+// A category deal: the owner's title, else "20% off Tofu".
+export const dealTitle = (d: Deal) =>
+  (d.menu_item_id && (d.items.find((i) => i.id === d.menu_item_id) ?? d.items[0])?.name) ||
+  (d.title ?? `${dealBadge(d)} ${d.category ?? d.items[0]?.name ?? ""}`.trim());
