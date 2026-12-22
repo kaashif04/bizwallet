@@ -27,6 +27,7 @@ export type Reward = {
   value: number | null;
   outlet_name?: string | null; // set when the reward is limited to one branch
   menu_item_id?: string | null; // free_item: the dish it gives; none = the free item is chosen at the counter
+  image_url?: string | null; // that dish's menu photo, if it has one
 };
 
 export type Voucher = {

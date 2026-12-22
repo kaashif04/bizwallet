@@ -59,7 +59,8 @@ export default async function StorePage({
   if (!store) notFound();
   const raw = (dishData ?? { popular: [], mine: [] }) as { popular: Dish[]; mine: Dish[] };
   // The rails come from sales history, which includes counter-only sections (Sayur A1...). Keep what pickup's menu offers.
-  const orderable = new Set(((menuData as { items?: { id: string }[] } | null)?.items ?? []).map((i) => i.id));
+  const menuItems = (menuData as { items?: { id: string; image_url?: string | null }[] } | null)?.items ?? [];
+  const orderable = new Set(menuItems.map((i) => i.id));
   const ok = (d: Dish) => !orderable.size || orderable.has(d.id); // menu failed to load: show as before
   const dishes = { popular: raw.popular.filter(ok), mine: raw.mine.filter(ok) };
 
@@ -155,6 +156,7 @@ export default async function StorePage({
   const rewards = ((rewardRows ?? []) as (Reward & { outlet_id: string | null })[]).map((r) => ({
     ...r,
     outlet_name: r.outlet_id ? branchNames.get(r.outlet_id) ?? null : null,
+    image_url: menuItems.find((i) => i.id === r.menu_item_id)?.image_url ?? null,
   }));
   // A staff login has no member row: none of the member parts show.
   const mine = <T,>(x: T) => (member ? x : null);
