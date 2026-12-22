@@ -41,6 +41,7 @@ export default function PointsCard({
   const next = rewards.find((r) => r.points_cost > points);
   const pct = next ? Math.min(100, Math.round((points / next.points_cost) * 100)) : 100;
   const unused = vouchers.filter((v) => v.status === "active").length;
+  const vouchersLabel = `${unused} voucher${unused > 1 ? "s" : ""} to use`;
   const shared = place.branches.length > 1 ? storeNames(place.branches.map((b) => b.name), place.company) : null;
 
   return (
@@ -48,10 +49,10 @@ export default function PointsCard({
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="relative block w-full overflow-hidden rounded-3xl bg-[#CA2851] bg-cover bg-bottom p-5 text-left text-on shadow-sm transition active:scale-[0.99]"
+        className="relative block w-full overflow-hidden rounded-3xl bg-[#CA2851] bg-cover bg-bottom p-4 text-left text-on shadow-sm transition active:scale-[0.99]"
         // Crimson silk with its glow bottom-right; a light shade top-left keeps the number and buttons crisp.
         style={{ backgroundImage: "linear-gradient(135deg, rgba(120,10,40,.35), rgba(120,10,40,0) 60%), url(/cards/points.jpg)" }}
-        aria-label={`${points} points. Open rewards`}
+        aria-label={`${points} points${unused > 0 ? `, ${vouchersLabel}` : ""}. Open rewards`}
       >
         <span className="relative flex items-center justify-between gap-3">
           <span className="text-xs font-semibold uppercase tracking-[0.14em] text-on/80">Your points</span>
@@ -63,43 +64,37 @@ export default function PointsCard({
             </span>
           )}
         </span>
-        <span className="relative mt-2 block text-5xl font-semibold leading-none tracking-[-0.03em] tabular-nums">
-          {points.toLocaleString()}
+
+        {/* The number and the one action share a row. A voucher waiting is the more urgent reason to tap. */}
+        <span className="relative mt-1.5 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+          <span className="text-4xl font-semibold leading-none tracking-[-0.03em] tabular-nums">{points.toLocaleString()}</span>
+          <span className={`whitespace-nowrap rounded-full bg-on px-4 py-2 text-sm font-bold text-[#CA2851] ${ready ? "shine [--shine:rgb(202_40_81_/0.18)]" : ""}`}>
+            {unused > 0 ? vouchersLabel : ready ? "Redeem" : "See rewards"}
+          </span>
         </span>
 
-        <span className="relative mt-5 block">
-          <span className="flex items-baseline justify-between gap-3 text-sm">
-            <span className="min-w-0 truncate font-semibold">
-              {ready ? `${ready.name} is ready` : next ? `Next: ${next.name}` : "Rewards"}
+        {(ready || next) && (
+          <span className="relative mt-3 block">
+            <span className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-sm">
+              <span className="min-w-0 truncate font-semibold">{ready ? `${ready.name} is ready` : `Next: ${next!.name}`}</span>
+              {next && (
+                <span className="shrink-0 rounded-full bg-black/30 px-2 py-0.5 text-xs font-semibold text-on">
+                  {(next.points_cost - points).toLocaleString()} pts to {ready ? next.name : "go"}
+                </span>
+              )}
             </span>
             {next && (
-              <span className="shrink-0 rounded-full bg-black/30 px-2 py-0.5 text-xs font-semibold text-on">
-                {(next.points_cost - points).toLocaleString()} pts to {ready ? next.name : "go"}
+              <span className="mt-1.5 block h-1.5 overflow-hidden rounded-full bg-black/20">
+                <motion.span
+                  className="block h-full rounded-full bg-[#FFE3B3]"
+                  initial={{ width: 0 }}
+                  animate={{ width: `${Math.max(pct, 3)}%` }}
+                  transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
+                />
               </span>
             )}
           </span>
-          {next && (
-            <span className="mt-2 block h-2 overflow-hidden rounded-full bg-black/20">
-              <motion.span
-                className="block h-full rounded-full bg-[#FFE3B3]"
-                initial={{ width: 0 }}
-                animate={{ width: `${Math.max(pct, 3)}%` }}
-                transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
-              />
-            </span>
-          )}
-        </span>
-
-        <span className="relative mt-5 flex flex-wrap items-center gap-2">
-          <span className={`whitespace-nowrap rounded-full bg-on px-4 py-2 text-sm font-bold text-[#CA2851] ${ready ? "shine [--shine:rgb(202_40_81_/0.18)]" : ""}`}>
-            {ready ? "Redeem" : "See rewards"}
-          </span>
-          {unused > 0 && (
-            <span className="whitespace-nowrap rounded-full bg-black/20 px-3 py-2 text-sm font-bold">
-              {unused} voucher{unused > 1 ? "s" : ""} to use
-            </span>
-          )}
-        </span>
+        )}
       </button>
 
       {tierLine(place) && <p className="mt-2 px-1 text-sm text-ink-600">{tierLine(place)}</p>}

@@ -287,6 +287,19 @@ export default async function StorePage({
             </nav>
           )}
 
+          {/* A member's card is the wallet, so it leads, above the offers. */}
+          {carded && (
+            <PointsCard
+              place={place!}
+              rewards={rewards}
+              vouchers={vouchers}
+              userId={user!.id}
+              googleWallet={googleWalletEnabled() ? `/api/wallet/google?outlet=${store.id}` : undefined}
+              open={!!searchParams.rewards}
+              expireOn={pointsExpire}
+            />
+          )}
+
           {(bannerData ?? []).length > 0 && (
             // No carousel left (its hours just ended): no heading on its own either.
             <section className="[&:not(:has([aria-roledescription=carousel]))]:hidden">
@@ -295,30 +308,13 @@ export default async function StorePage({
             </section>
           )}
 
-          {/* A member's card is the wallet, so it leads, with Order again under it; then the deals
-              (each opens its dish or category). Without a card, deals lead and the join card follows. */}
+          {/* Without a card, deals lead and the join card (what joining gets you) follows. A member's
+              deals come further down, under Order again (each opens its dish or category). */}
           {!carded && dealsRow}
 
-          {/* Points: the member's card, or what joining gets you */}
-          {loyaltyOn &&
-            (member && place ? (
-              <PointsCard
-                place={place}
-                rewards={rewards}
-                vouchers={vouchers}
-                userId={user!.id}
-                googleWallet={googleWalletEnabled() ? `/api/wallet/google?outlet=${store.id}` : undefined}
-                open={!!searchParams.rewards}
-                expireOn={pointsExpire}
-              />
-            ) : (
-              <JoinCard
-                signedIn={!!member}
-                signIn={signIn}
-                perRm={Number(program?.points_per_rm ?? 1)}
-                rewards={rewards.slice(0, 3)}
-              />
-            ))}
+          {loyaltyOn && !carded && (
+            <JoinCard signedIn={!!member} signIn={signIn} perRm={Number(program?.points_per_rm ?? 1)} rewards={rewards.slice(0, 3)} />
+          )}
 
           {carded && challenges.map((c) => <ChallengeCard key={c.id} c={c} />)}
 
