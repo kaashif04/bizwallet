@@ -452,7 +452,7 @@ function DishTile({ item, count, onTap }: { item: MenuItem; count: number; onTap
         <Price price={item.price} regular={item.regularPrice} className="mt-auto pt-3 text-xl font-bold text-ink-900" />
       </span>
       {soldOut ? (
-        <span className="absolute right-3 top-3 rounded-full bg-ink-900/80 px-3 py-1.5 text-sm font-bold text-on">Sold out</span>
+        <span className="absolute right-3 top-3 ml-3 rounded-2xl bg-ink-900/80 px-3 py-1.5 text-sm font-bold text-on">{item.hours ?? "Sold out"}</span>
       ) : count > 0 ? (
         <motion.span
           key={count}

@@ -92,18 +92,20 @@ export function PairNudge({
 
 // In the cart: "Complete your meal", one tap each. The row holds still while you add
 // (an added dish shows a tick instead of vanishing from under your thumb).
-export function CartUpsell({ items, currency, onAdd }: { items: MenuItem[]; currency: string; onAdd: (i: MenuItem) => void }) {
+export function CartUpsell({ items, isOff, currency, onAdd }: { items: MenuItem[]; isOff: (id: string) => boolean; currency: string; onAdd: (i: MenuItem) => void }) {
   const { lines } = useCart();
   const [shown, setShown] = useState(items);
   useEffect(() => {
     if (!shown.length && items.length) setShown(items); // suggestions arrived after the cart opened
   }, [items, shown.length]);
-  if (!shown.length) return null;
+  // One that sold out or went outside its serving hours since the cart opened leaves the row.
+  const live = shown.filter((i) => !isOff(i.id));
+  if (!live.length) return null;
   return (
     <section className="mt-5">
       <h3 className="mb-2 text-base font-bold text-ink-900">Complete your meal</h3>
       <div className="-mx-5 flex gap-2.5 overflow-x-auto overflow-y-hidden overscroll-x-contain px-5 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-        {shown.map((item) => {
+        {live.map((item) => {
           const added = lines.some((l) => l.item.id === item.id);
           return (
             <button

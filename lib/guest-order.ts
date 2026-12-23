@@ -1,5 +1,6 @@
 // Guest ordering against BizEazy POS's RPCs (guest_get_menu / guest_place_order /
 // guest_order_status / claim_guest_order). Works signed-out.
+import { hoursLabel } from "./hours";
 import type { CartLine, MenuItem } from "./order-types";
 import type { VariantGroup } from "./menu-variants";
 
@@ -34,6 +35,17 @@ export type GuestMenu = {
     free_spend_category_ids: string[] | null;
     modifier_groups: GuestGroup[];
     combos?: { id: string; name: string; price: number; regular_price?: number | null; is_available: boolean; modifier_groups: GuestGroup[] }[];
+  }[];
+  // Dishes outside their serving hours right now: shown greyed with the hours, never orderable.
+  later?: {
+    id: string;
+    name: string;
+    description: string | null;
+    price: number;
+    category_id: string | null;
+    is_vegetarian?: boolean;
+    image_url: string | null;
+    hours: (string | null)[]; // [from, until, from2, until2], "HH:MM:SS" Malaysia time
   }[];
 };
 type GuestGroup = {
@@ -164,9 +176,20 @@ export function toMenu(menu: GuestMenu): {
   const catName = new Map(menu.categories.map((c, i) => [c.id, { name: c.name, i, group: c.menu_group ?? null }]));
   const rank = (id: string | null) => (id ? catName.get(id)?.i : undefined) ?? 1e9;
 
-  const sorted = [...menu.items].sort((a, b) => rank(a.category_id) - rank(b.category_id));
+  // After the dishes that can be ordered in the same category (the sort is stable).
+  const later = (menu.later ?? []).map((d) => ({
+    ...d,
+    hours: hoursLabel(d.hours ?? []),
+    is_available: false,
+    free_from_spend: null,
+    free_spend_category_ids: null,
+    modifier_groups: [],
+  }));
+  const sorted: (GuestMenu["items"][number] & { hours?: string })[] = [...menu.items, ...later];
+  sorted.sort((a, b) => rank(a.category_id) - rank(b.category_id));
   const items: MenuItem[] = sorted.map((i) => ({
     id: i.id,
+    hours: i.hours,
     outletId: menu.outlet.id,
     name: i.name,
     description: i.description,

@@ -20,6 +20,7 @@ export type MenuItem = {
   imageUrl?: string | null; // BizEazy POS photo (public URL, <=1200px) or null
   emoji?: string;
   isAvailable?: boolean;
+  hours?: string; // not orderable because it's outside its serving hours: "Available 10am to 7pm"
   externalPosId?: string | null;
   // "Make it a meal": the store's combos of this dish (each its own menu item), and for a
   // combo, the dish it belongs to. A combo is ordered with combo_id (see toOrderItem).

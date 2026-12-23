@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import type { MenuItem } from "@/lib/order-types";
 import { useCart } from "./cart-context";
@@ -227,7 +227,18 @@ function MenuItemCard({
     .reduce((n, l) => n + l.quantity, 0);
 
   const soldOut = item.isAvailable === false;
-  const badge = soldOut ? (
+  // Outside its serving hours: the hours replace "Sold out", on their own line so they always show in full.
+  const hours = item.hours && (
+    <span className="mt-1.5 block w-fit rounded-xl bg-ink-100 px-2.5 py-1 text-2xs font-bold text-ink-600">
+      {/* A line breaks between windows, not inside one. */}
+      {item.hours.replace("Available ", "Available|").replace(", ", ",|").split("|").map((part) => (
+        <Fragment key={part}>
+          <span className="inline-block">{part}</span>{" "}
+        </Fragment>
+      ))}
+    </span>
+  );
+  const badge = hours ? null : soldOut ? (
     <span className="shrink-0 rounded-full bg-ink-100 px-2.5 py-1 text-2xs font-bold text-ink-600">Sold out</span>
   ) : (
     <button
@@ -292,15 +303,18 @@ function MenuItemCard({
           // eslint-disable-next-line @next/next/no-img-element
           <img src={item.imageUrl} alt="" loading="lazy" decoding="async" className={`h-16 w-16 shrink-0 rounded-2xl bg-slate-100 object-cover ${soldOut ? "opacity-50 grayscale" : ""}`} />
         )}
-        <span className={`min-w-0 flex-1 ${soldOut ? "opacity-50" : ""}`}>
-          {seller}
-          <span className="block text-[15px] font-bold leading-snug text-slate-900">
-            {item.vegetarian && <VegMark className="mr-1.5" />}
-            {item.name}
+        <span className="min-w-0 flex-1">
+          <span className={`block ${soldOut ? "opacity-50" : ""}`}>
+            {seller}
+            <span className="block text-[15px] font-bold leading-snug text-slate-900">
+              {item.vegetarian && <VegMark className="mr-1.5" />}
+              {item.name}
+            </span>
+            {item.description && <span className="mt-0.5 block truncate text-[13px] leading-snug text-slate-500">{item.description}</span>}
+            <span className="mt-1 block">{price}</span>
+            {hint}
           </span>
-          {item.description && <span className="mt-0.5 block truncate text-[13px] leading-snug text-slate-500">{item.description}</span>}
-          <span className="mt-1 block">{price}</span>
-          {hint}
+          {hours}
         </span>
         {badge}
       </div>
@@ -323,7 +337,7 @@ function MenuItemCard({
           )}
         </span>
       ) : (
-        <ItemMark name={item.name} className="aspect-[4/3] w-full rounded-2xl text-4xl" />
+        <ItemMark name={item.name} className={`aspect-[4/3] w-full rounded-2xl text-4xl ${hours ? "opacity-50 grayscale" : ""}`} />
       )}
       <span className={`mt-2.5 block min-w-0 flex-1 px-1 ${soldOut ? "opacity-50" : ""}`}>
         {seller}
@@ -335,9 +349,10 @@ function MenuItemCard({
         {hint}
       </span>
       <span className="mt-1 flex items-center justify-between pl-1">
-        {price}
+        {hours ? <span className="opacity-50">{price}</span> : price}
         {badge}
       </span>
+      {hours}
     </div>
   );
 }

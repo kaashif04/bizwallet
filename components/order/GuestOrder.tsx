@@ -9,7 +9,7 @@ import { useKept } from "@/lib/kept";
 import { windowState } from "@/lib/hours";
 import { useKlMinutes } from "@/lib/use-kl-minutes";
 import { currencySymbol } from "@/lib/format";
-import { pickSummary, type MenuItem } from "@/lib/order-types";
+import { pickSummary, type CartLine, type MenuItem } from "@/lib/order-types";
 import type { VariantGroup } from "@/lib/menu-variants";
 import DishNote from "./DishNote";
 import { retry, plain, safeFetch, guestLabel, loadContact, outletLogos, allows, phoneOk, saveClaimToken, saveContact, toMenu, toOrderItem, type Banner, type GuestMenu, type OrderType, type PickupOutlet } from "@/lib/guest-order";
@@ -67,6 +67,7 @@ export default function GuestOrder(
   const [nudge, setNudge] = useState<{ item: MenuItem; after: string } | null>(null);
   const [dropped, setDropped] = useState<string[]>([]); // kept-cart dishes this menu doesn't have (dine-in only, removed)
   const [soldOut, setSoldOut] = useState<string[]>([]); // cart dishes that sold out since they went in
+  const [timedOff, setTimedOff] = useState<Record<string, string>>({}); // cart dishes whose serving hours ended: name -> hours
   const [vegOnly, setVegOnly] = useVegOnly();
   const [lastOrder, setLastOrder] = useKept<PastOrder | null>(k + "lastOrder", null);
   const [delivery, setDelivery] = useKept<DeliveryInfo | null>(k + "delivery", null); // null = this branch doesn't deliver
@@ -224,14 +225,25 @@ export default function GuestOrder(
     if (!items.length || !restored) return;
     // Same lookup as sync: combos are lines too.
     const byId = new Map(items.flatMap((i) => [i, ...(i.combos ?? [])]).map((i) => [i.id, i]));
-    const gone = cartLines.filter((l) => !byId.has(l.item.id)).map((l) => l.item.name);
+    // Outside its serving hours (a combo goes by its dish): the hours, not "sold out" or "not on this menu".
+    const hoursOf = (l: CartLine) => byId.get(l.item.comboOf ?? l.item.id)?.hours;
+    const timed = cartLines.filter(hoursOf);
+    if (timed.length) setTimedOff((d) => ({ ...d, ...Object.fromEntries(timed.map((l) => [l.item.name, hoursOf(l)!])) }));
+    const gone = cartLines.filter((l) => !byId.has(l.item.id) && !hoursOf(l)).map((l) => l.item.name);
     if (gone.length) setDropped((d) => Array.from(new Set([...d, ...gone])));
     // Sold out since it went in: say so, rather than the line silently vanishing.
-    const out = cartLines.filter((l) => byId.get(l.item.id)?.isAvailable === false).map((l) => l.item.name);
+    const out = cartLines.filter((l) => byId.get(l.item.id)?.isAvailable === false && !hoursOf(l)).map((l) => l.item.name);
     if (out.length) setSoldOut((d) => Array.from(new Set([...d, ...out])));
     sync(items, groupsByItem);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- cartLines is read once per menu/cart restore
   }, [items, groupsByItem, restored, sync]);
+
+  // An open dish (or a suggestion) that just stopped being orderable closes: its card on the menu says why.
+  useEffect(() => {
+    const off = (id?: string) => items.find((i) => i.id === id)?.isAvailable === false;
+    setSheetItem((i) => (off(i?.id) ? null : i));
+    setNudge((n) => (off(n?.item.id) ? null : n));
+  }, [items]);
 
   // Steamboat trays but no soup base: an item free with some categories (the soup
   // base) is what they need. A set that picks from the same options counts as having it.
@@ -351,7 +363,8 @@ export default function GuestOrder(
   };
 
   // Deals on this menu only (pickup leaves out dine-in-only dishes such as steamboat sets).
-  const onMenu = deals.map((d) => ({ ...d, items: d.items.filter((i) => byId.has(i.id)) })).filter((d) => d.items.length > 0);
+  // A dish outside its serving hours isn't offered as a deal either.
+  const onMenu = deals.map((d) => ({ ...d, items: d.items.filter((i) => byId.has(i.id) && !byId.get(i.id)!.hours) })).filter((d) => d.items.length > 0);
 
   const account: AccountState = !loyalty
     ? null
@@ -374,6 +387,24 @@ export default function GuestOrder(
   const payMin = Number(menu.tax.online_pay_min ?? 0);
   const paysOnline = !props.token || ((props.onlinePay ?? true) && !(cart.totalItems > 0 && cart.totalPrice < payMin));
   const codeHow = !paysOnline ? "counter" : !loyalty ? null : loyalty.member ? "auto" : "signin";
+
+  // Shown on the menu and in the open cart, wherever the dish was taken out.
+  const hoursNotice = Object.keys(timedOff).length > 0 && (
+    <div className="flex items-start gap-3 rounded-2xl bg-amber-100 px-4 py-3 text-[15px] text-amber-800" role="status">
+      <div className="flex-1 space-y-1">
+        {Array.from(new Set(Object.values(timedOff))).map((h) => {
+          const names = Object.keys(timedOff).filter((n) => timedOff[n] === h);
+          return (
+            <p key={h}>
+              <b>{names.join(", ")}</b> {names.length > 1 ? "are" : "is"} {h.startsWith("A") && "only "}
+              {h[0].toLowerCase() + h.slice(1)}, so {names.length > 1 ? "they were" : "it was"} taken out of your order.
+            </p>
+          );
+        })}
+      </div>
+      <button type="button" onClick={() => setTimedOff({})} aria-label="Dismiss" className="-mr-2 -mt-1 flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-lg font-bold active:bg-amber-100/60">×</button>
+    </div>
+  );
 
   return (
     <div className="min-h-dvh bg-ink-50">
@@ -400,8 +431,9 @@ export default function GuestOrder(
         onItemClick={addSuggested} // the +: no choices goes straight into the cart
         onItemOpen={(i) => i.isAvailable !== false && (setNudge(null), setSheetItem(i))}
         filter={
-          (props.closed || lastOrder || hasVeg || dropped.length > 0 || soldOut.length > 0) && (
+          (props.closed || lastOrder || hasVeg || dropped.length > 0 || soldOut.length > 0 || hoursNotice) && (
             <>
+              {hoursNotice}
               {soldOut.length > 0 && (
                 <div className="flex items-start gap-3 rounded-2xl bg-amber-100 px-4 py-3 text-[15px] text-amber-800" role="status">
                   <p className="flex-1">
@@ -485,7 +517,9 @@ export default function GuestOrder(
             canDeliver={canDeliver}
             onMode={setMode}
             upsell={goesWith(cart.lines.map((l) => l.item), suggestions, oneTap, 4)}
+            isOff={(id) => byId.get(id)?.isAvailable === false}
             missingBase={missingBase}
+            notice={hoursNotice}
             onClose={() => setReviewing(false)}
             onPlaced={(id, paid) => {
               // The sheet would drop its history entry on close (history.back),
@@ -510,7 +544,9 @@ function CartReview({
   closed,
   prepMinutes,
   upsell,
+  isOff,
   missingBase,
+  notice,
   pointsPerRm,
   companyId,
   banners,
@@ -528,7 +564,9 @@ function CartReview({
   closed: { text: string; opens: string | null; ahead: boolean } | null;
   prepMinutes: number | null;
   upsell: MenuItem[];
+  isOff: (id: string) => boolean;
   missingBase: { item: MenuItem; groups: VariantGroup[] } | null;
+  notice: React.ReactNode; // dishes just taken out of the cart
   pointsPerRm: number | null;
   companyId: string | null;
   banners: Banner[]; // only those that allow this order type
@@ -941,6 +979,7 @@ function CartReview({
           </button>
         </div>
 
+        {notice && <div className="mb-3 mt-2">{notice}</div>}
         {memberName && (
           <p className="-mt-1 text-sm text-ink-500">
             Ordering as <span className="font-bold text-ink-900">{memberName}</span>
@@ -1112,7 +1151,7 @@ function CartReview({
           </label>
         </details>
 
-        <CartUpsell items={upsell} currency={CURRENCY} onAdd={(i) => cart.add(i, 1, [])} />
+        <CartUpsell items={upsell} isOff={isOff} currency={CURRENCY} onAdd={(i) => cart.add(i, 1, [])} />
 
         {/* Before the total, so they're filled in by the time Pay is in view. */}
         {guest && !isDelivery && (

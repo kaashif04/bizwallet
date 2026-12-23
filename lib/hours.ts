@@ -8,6 +8,12 @@ export function clock(hhmm: string): string {
   return `${h12}${m ? `:${String(m).padStart(2, "0")}` : ""}${suffix}`;
 }
 
+// A dish's serving hours, [from, until, from2, until2] as "HH:MM:SS": "Available 7am to 12pm, 5pm to 10pm".
+export function hoursLabel([from, until, from2, until2]: (string | null)[]): string {
+  if (!from || !until) return "Not available right now";
+  return `Available ${clock(from)} to ${clock(until)}${from2 && until2 ? `, ${clock(from2)} to ${clock(until2)}` : ""}`;
+}
+
 // Malaysia wall-clock time, for "opens tomorrow 10am" on a UTC server.
 const kl = (d: Date) => new Date(d.toLocaleString("en-US", { timeZone: "Asia/Kuala_Lumpur" }));
 export const klNow = () => kl(new Date());

@@ -84,7 +84,8 @@ export default function Preorder({ outletId, offerId, initialMenu }: { outletId:
   const { items, groupsByItem } = useMemo(() => {
     if (!offer || !menu) return { items: [] as MenuItem[], groupsByItem: {} };
     const m = toMenu(menu);
-    const byId = new Map(m.items.map((i) => [i.id, i]));
+    // A pre-order is for another day: today's serving hours don't apply.
+    const byId = new Map(m.items.filter((i) => !i.hours).map((i) => [i.id, i]));
     const items = offer.items.map((oi): MenuItem => {
       const base = byId.get(oi.menu_item_id);
       return {
