@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { AnimatePresence, motion, useDragControls } from "framer-motion";
 import { createClient } from "@/lib/supabase/client";
 import { useKept } from "@/lib/kept";
+import { rmShort, signInLabel } from "@/lib/table-bill";
 import { windowState } from "@/lib/hours";
 import { useKlMinutes } from "@/lib/use-kl-minutes";
 import { currencySymbol } from "@/lib/format";
@@ -132,13 +133,15 @@ export default function GuestOrder(
   // The bottom bar's cart button (or ?cart=1 from another page) opens the order.
   useEffect(() => {
     const open = () => setReviewing(true);
-    if (location.search.includes("cart=1")) {
-      history.replaceState(history.state, "", location.pathname);
-      open();
-    }
     window.addEventListener("bw:cart", open);
     return () => window.removeEventListener("bw:cart", open);
   }, []);
+  // Once the kept cart is in: a sheet opened on an empty cart closes itself.
+  useEffect(() => {
+    if (!cart.ready || !location.search.includes("cart=1")) return;
+    history.replaceState(history.state, "", location.pathname);
+    setReviewing(true);
+  }, [cart.ready]);
 
   useEffect(() => {
     (props.initialMenu
@@ -1074,7 +1077,7 @@ function CartReview({
                 <button
                   type="button"
                   onClick={() => cart.dec(l.lineId)}
-                  className="flex h-10 w-10 items-center justify-center rounded-full bg-slate-100 text-lg font-bold text-slate-800 transition active:scale-90 disabled:opacity-40"
+                  className="flex h-11 w-11 items-center justify-center rounded-full bg-slate-100 text-lg font-bold text-slate-800 transition active:scale-90 disabled:opacity-40"
                   aria-label={`One less ${l.item.name}`}
                 >
                   −
@@ -1084,7 +1087,7 @@ function CartReview({
                   type="button"
                   onClick={() => cart.inc(l.lineId)}
                   disabled={l.quantity >= 50}
-                  className="flex h-10 w-10 items-center justify-center rounded-full bg-slate-100 text-lg font-bold text-slate-800 transition active:scale-90 disabled:opacity-40"
+                  className="flex h-11 w-11 items-center justify-center rounded-full bg-slate-100 text-lg font-bold text-slate-800 transition active:scale-90 disabled:opacity-40"
                   aria-label={`One more ${l.item.name}`}
                 >
                   +
@@ -1153,11 +1156,29 @@ function CartReview({
 
         <CartUpsell items={upsell} isOff={isOff} currency={CURRENCY} onAdd={(i) => cart.add(i, 1, [])} />
 
+        {/* Paying online signed out: one row for all that signing in gives, then the fields for everyone else. */}
+        {guest && payNow && (
+          <button
+            type="button"
+            onClick={() => window.location.assign(`/login?redirect=${encodeURIComponent(`${location.pathname}?cart=1`)}`)}
+            className="mt-5 flex min-h-12 w-full items-center gap-3 rounded-2xl bg-brand-50 px-4 py-2.5 text-left text-sm font-bold text-brand-700 transition hover:bg-brand-100 active:scale-[0.98]"
+          >
+            <span className="min-w-0 flex-1">
+              {signInLabel(earns)}
+              {onNow.length > 0 && (
+                <span className="block text-xs font-semibold">
+                  Use code <span className="font-mono tracking-wider">{onNow[0]}</span>
+                </span>
+              )}
+            </span>
+            <span aria-hidden="true">›</span>
+          </button>
+        )}
+
         {/* Before the total, so they're filled in by the time Pay is in view. */}
         {guest && !isDelivery && (
-          <div className="mt-5 space-y-2 rounded-2xl bg-ink-50 p-4">
+          <div className={`${payNow ? "mt-3" : "mt-5"} space-y-2 rounded-2xl bg-ink-50 p-4`}>
             <p className="text-sm font-bold text-ink-800">Your details</p>
-            <p className="text-xs text-ink-500">{payNow ? "For your receipt and order updates." : "Optional when you pay at the counter."}</p>
             <input
               id="guest-name"
               value={name}
@@ -1287,16 +1308,6 @@ function CartReview({
             <span className="font-mono font-bold tracking-wider">{onNow[0]}</span> is on now. Tell staff when you pay.
           </p>
         )}
-        {onNow.length > 0 && payNow && guest && (
-          <button
-            type="button"
-            onClick={() => window.location.assign(`/login?redirect=${encodeURIComponent(`${location.pathname}?cart=1`)}`)}
-            className="mt-5 min-h-11 w-full rounded-xl bg-emerald-50 px-4 py-2 text-left text-sm font-semibold text-emerald-700 transition active:scale-[0.98]"
-          >
-            <span className="underline underline-offset-4">Sign in</span> to use <span className="font-mono font-bold tracking-wider">{onNow[0]}</span>
-          </button>
-        )}
-
         {/* What the deals and the promo take off, in one line: the number people screenshot. */}
         {cart.saved + shown.disc > 0 && (
           <p className="mt-5 flex items-center gap-2 rounded-2xl bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-700">
@@ -1416,7 +1427,9 @@ function CartReview({
                 : "Paid before it's made. The kitchen starts once you've paid."
             : payNow
               ? "Pay now and you can leave when you're done eating."
-              : `${belowPayMin ? `Orders under ${sym}${payMin.toFixed(2)} are paid at the counter. ${billPay ? `Once your orders here reach ${sym}${Number.isInteger(payMin) ? payMin : payMin.toFixed(2)}, you can pay online from your bill. ` : ""}` : ""}Pay at the counter when you're done.${onNow.length ? "" : " Have a promo or voucher code? Give it to staff when you pay."}`}
+              : belowPayMin
+                ? `Under ${rmShort(payMin)}, pay at the counter${billPay ? " or together from the Bill tab" : ""}.`
+                : `Pay at the counter when you're done.${onNow.length ? "" : " Have a promo or voucher code? Give it to staff when you pay."}`}
         </p>
 
         {methods.length > 1 && (
@@ -1442,14 +1455,14 @@ function CartReview({
                     className="sr-only"
                   />
                   <span className="block text-sm font-bold">{label}</span>
-                  <span className={`block text-xs ${payWith === value ? "text-on/80" : "text-ink-500"}`}>{hint}</span>
+                  <span className={`block text-xs ${payWith === value ? "text-on" : "text-ink-500"}`}>{hint}</span>
                 </label>
               ))}
             </div>
           </fieldset>
         )}
 
-        {earns > 0 && (
+        {earns > 0 && !(guest && payNow) && (
           <p className="mt-4 flex items-center gap-3 rounded-xl bg-ink-50 px-4 py-3 text-sm text-ink-700 shadow-well">
             <svg viewBox="0 0 20 20" className="h-5 w-5 shrink-0 text-brand-600" fill="currentColor" aria-hidden="true">
               <path d="M10 1.5l2.5 5.2 5.7.8-4.1 4 1 5.6L10 14.4l-5.1 2.7 1-5.6-4.1-4 5.7-.8L10 1.5Z" />

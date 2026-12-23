@@ -5,7 +5,6 @@ import { useKept } from "@/lib/kept";
 import Link from "next/link";
 import { AnimatePresence, motion, useDragControls } from "framer-motion";
 import { createClient } from "@/lib/supabase/client";
-import { currencySymbol } from "@/lib/format";
 import {
   outletLogos,
   retry,
@@ -16,6 +15,7 @@ import {
   type TableHome as Home,
   type PickupOutlet,
 } from "@/lib/guest-order";
+import { loadTableBill, payNext, payPlan, rm, type OpenBill } from "@/lib/table-bill";
 import { SectionTitle } from "@/components/customer/ui";
 import DealsRow from "./DealsRow";
 import type { Deal } from "@/lib/deals";
@@ -61,31 +61,24 @@ export default function TableHome({
   // so the page is a plain start page again on the next visit.
   // The table's open bill, whoever ordered it (counter or app).
   const [deals, setDeals] = useKept<Deal[]>(`th:${token}:deals`, []);
-  const [billLeft, setBillLeft] = useKept<number | null>(`th:${token}:billLeft`, null);
-  // This phone can pay online now: its own food, or the whole table's, has reached the branch's minimum.
-  const [billPayable, setBillPayable] = useKept<boolean>(`th:${token}:billPayable`, false);
+  const [bill, setBill] = useKept<TableBill | null>(`bill:${token}`, null);
+  const [known, setKnown] = useKept(`th:${token}:known`, false);
   const loadOrders = useCallback(async () => {
-    supabase.rpc("guest_table_bill", { p_token: token }).then(({ data }) => {
-      const b = data as TableBill | null;
-      setBillLeft(b?.open ? Number(b.remaining) : null);
-      if (b?.open) {
-        const min = b.online_pay_min ?? null;
-        const mine = b.my_due > 0 && (min === null || Number(b.my_food ?? 0) >= min);
-        const all = b.can_pay_all && (min === null || b.subtotal >= min);
-        setBillPayable(mine || all);
-      } else setBillPayable(false);
-    });
     const mine = tableOrders(token);
-    const res = await Promise.all(
-      mine.map(async (o) => {
+    // Together, so the row to pay doesn't drop in after the rounds.
+    const [{ bill }, ...res] = await Promise.all([
+      loadTableBill(supabase, token, mine),
+      ...mine.map(async (o) => {
         const { data } = await supabase.rpc("guest_order_status", { p_id: o.id, p_claim_token: o.claimToken });
         const s = data as GuestOrderStatus | null;
         if (!s || s.status === "rejected" || (finished(s) && Date.now() - o.at > 3 * 3_600_000)) return null;
         return s;
-      })
-    );
+      }),
+    ]);
+    if (bill) setBill(bill);
+    setKnown(true);
     setOrders(res.filter((o): o is GuestOrderStatus => !!o));
-  }, [supabase, token]);
+  }, [supabase, token, setBill, setKnown, setOrders]);
 
   const load = useCallback(
     () =>
@@ -180,6 +173,7 @@ export default function TableHome({
     );
   }
 
+  const owing = bill?.open && bill.remaining > 0 ? bill : null;
   const signIn = `/login?redirect=${encodeURIComponent(`/order/t/${token}`)}`;
 
   return (
@@ -202,7 +196,7 @@ export default function TableHome({
                 <Link
                   href={`/customer/profile?table=${token}`}
                   aria-label="Profile and settings"
-                  className="flex h-10 w-10 items-center justify-center rounded-full bg-white text-sm font-bold text-ink-800 shadow-sm transition hover:bg-brand-100 active:scale-90"
+                  className="flex h-11 w-11 items-center justify-center rounded-full bg-white text-sm font-bold text-ink-800 shadow-sm transition hover:bg-brand-100 active:scale-90"
                 >
                   {me.name?.trim().charAt(0).toUpperCase() || (
                     <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" aria-hidden="true">
@@ -253,6 +247,19 @@ export default function TableHome({
             </p>
           )}
 
+          {/* This phone's rounds, then the bill (whoever ordered), once. High up: paying is what's next. */}
+          {orders.length > 0 ? (
+            <YourTable orders={orders} pay={owing && <PayRow bill={owing} online={billSplit} token={token} />} />
+          ) : !known && tableOrders(token).length > 0 ? (
+            <div className="h-48 animate-pulse rounded-2xl bg-white" aria-hidden="true" />
+          ) : (
+            owing && (
+              <div className="overflow-hidden rounded-2xl bg-white shadow-sm">
+                <PayRow bill={owing} online={billSplit} token={token} />
+              </div>
+            )
+          )}
+
           {/* Today's deals, right under Order now: a tap opens that dish (or section) on the menu. */}
           {home.ordering && !shut && <DealsRow deals={deals} href={`/order/t/${token}/menu`} />}
 
@@ -265,26 +272,6 @@ export default function TableHome({
             <Extra onClick={() => setWifiOpen(true)} icon={TILE.wifi} img="/tiles/wifi.png" title="Wi-Fi" sub={home.wifi ? home.wifi.name : "Ask our staff"} />
           </nav>
 
-
-          {orders.length > 0 && <YourTable orders={orders} canCallBill={!home.hide?.bill} />}
-
-          {/* Your table already shows what's owed; this card only adds the way to pay it. */}
-          {billLeft !== null && billLeft > 0 && (orders.length === 0 || billSplit) && (
-            <Link
-              href={`/order/t/${token}/bill`}
-              className="flex items-center gap-3 rounded-2xl bg-white px-4 py-3.5 shadow-sm transition hover:bg-ink-100 active:scale-[0.99]"
-            >
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-brand-50 text-brand-600" aria-hidden="true">
-                <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M6 3h12v18l-3-2-3 2-3-2-3 2V3Zm3 5h6m-6 4h6" />
-                </svg>
-              </span>
-              <span className="min-w-0 flex-1">
-                <span className="block text-sm font-bold text-ink-900">{currencySymbol("MYR")}{billLeft.toFixed(2)} left to pay</span>
-              </span>
-              <span className="shrink-0 text-sm font-bold text-brand-700">{billSplit && billPayable ? "Pay online ›" : "View ›"}</span>
-            </Link>
-          )}
 
           <Points me={me} outletId={home.outlet.id} token={token} signIn={signIn} />
 
@@ -323,19 +310,44 @@ const KITCHEN: Record<string, [string, number]> = {
   served: ["Served", 2],
 };
 
+// What the table owes and the way to pay it, in one row. Opens the bill either way.
+function PayRow({ bill, online, token }: { bill: OpenBill; online: boolean; token: string }) {
+  const next = payNext(bill, online, token);
+  const mine = "href" in next && next.mode === "mine";
+  return (
+    <Link
+      href={"href" in next ? next.href : `/order/t/${token}/bill`}
+      className="flex min-h-[4.5rem] items-center justify-between gap-3 px-4 py-3 transition hover:bg-ink-50 active:scale-[0.99]"
+    >
+      <span className="min-w-0">
+        <span className="block text-xs font-semibold text-ink-500">
+          {mine ? "Your order" : bill.remaining < bill.total ? "Left to pay" : "Table total"}
+        </span>
+        <span className="block text-xl font-bold tabular-nums tracking-[-0.02em] text-ink-900">{rm(mine ? payPlan(bill, online).mine! : bill.remaining)}</span>
+      </span>
+      {"href" in next ? (
+        <span className="flex h-11 shrink-0 items-center rounded-full bg-brand-50 px-4 text-sm font-bold text-brand-700">{next.label}</span>
+      ) : (
+        <span className="flex shrink-0 items-center gap-2 text-sm font-semibold text-ink-600">
+          {next.note}
+          <span aria-hidden="true" className="text-ink-500">›</span>
+        </span>
+      )}
+    </Link>
+  );
+}
+
 // After ordering: each round's progress, and what's left to pay.
-function YourTable({ orders, canCallBill }: { orders: GuestOrderStatus[]; canCallBill: boolean }) {
-  const sym = currencySymbol("MYR");
-  const money = (n: number | null) => `${sym}${Number(n ?? 0).toFixed(2)}`;
+function YourTable({ orders, pay }: { orders: GuestOrderStatus[]; pay: React.ReactNode }) {
   const unpaid = orders.find((o) => o.status === "awaiting_payment");
   // Every round at a table goes on one bill; the newest round knows it best.
   const due = [...orders].reverse().find((o) => o.table_due != null)?.table_due ?? null;
-  const allPaid = !unpaid && due == null && orders.every((o) => o.paid || o.status === "cancelled");
+  const allPaid = !unpaid && !pay && due == null && orders.every((o) => o.paid || o.status === "cancelled");
 
   return (
     <section>
       <SectionTitle>Your table</SectionTitle>
-      <div className="divide-y divide-ink-100 rounded-2xl bg-white">
+      <div className="divide-y divide-ink-100 overflow-hidden rounded-2xl bg-white">
         {orders.map((o, i) => {
           const [label, step] =
             o.status === "awaiting_payment"
@@ -384,26 +396,25 @@ function YourTable({ orders, canCallBill }: { orders: GuestOrderStatus[]; canCal
             </Link>
           );
         })}
-        {unpaid ? (
+        {unpaid && (
           <div className="p-4">
             <Link
               href={`/order/status/${unpaid.id}`}
               className="flex h-12 w-full items-center justify-center rounded-full bg-brand-600 text-sm font-bold text-on shadow-sm transition hover:brightness-95 active:scale-[0.97]"
             >
-              Pay {money(unpaid.amount_due)}
+              Pay {rm(unpaid.amount_due ?? 0)}
             </Link>
             <p className="mt-2 text-center text-xs text-ink-500">The kitchen starts once you&apos;ve paid.</p>
           </div>
-        ) : due != null ? (
-          <div className="flex items-center justify-between gap-3 px-4 py-3.5">
-            <span className="min-w-0">
-              <span className="block text-sm font-bold text-ink-900">To pay at the counter</span>
-              <span className="block text-xs text-ink-500">
-                {canCallBill ? "Tap Get the bill when you're ready" : "When you're done"}
-              </span>
-            </span>
-            <span className="shrink-0 text-lg font-bold tabular-nums text-ink-900">{money(due)}</span>
-          </div>
+        )}
+        {pay ? (
+          pay
+        ) : !unpaid && due != null ? (
+          // The bill itself couldn't be read: the newest round's own figure.
+          <p className="flex items-center justify-between gap-3 px-4 py-3.5 text-sm font-semibold text-ink-600">
+            Pay at the counter
+            <span className="text-xl font-bold tabular-nums text-ink-900">{rm(due)}</span>
+          </p>
         ) : (
           allPaid && (
             <p className="px-4 py-3.5 text-sm font-medium text-ink-800">All paid. Leave whenever you&apos;re ready.</p>
@@ -477,7 +488,7 @@ function BigButton({
       <Glyph d={icon} className="h-7 w-7" />
       <span>
         <span className="block text-lg font-bold leading-tight">{title}</span>
-        <span className="block text-xs opacity-80">{sub}</span>
+        <span className="block text-xs">{sub}</span>
       </span>
     </>
   );

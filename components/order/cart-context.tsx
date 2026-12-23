@@ -7,7 +7,7 @@ import {
   useEffect,
   useMemo,
   useReducer,
-  useRef,
+  useState,
 } from "react";
 import type { CartLine, MenuItem, VariantSelection } from "@/lib/order-types";
 import type { VariantGroup } from "@/lib/menu-variants";
@@ -124,6 +124,7 @@ function reducer(state: State, action: Action): State {
 }
 
 type CartValue = {
+  ready: boolean; // the cart kept on the phone has been read
   lines: CartLine[];
   totalItems: number;
   totalPrice: number;
@@ -145,7 +146,8 @@ const CartContext = createContext<CartValue | null>(null);
 const KEEP_MS = (key: string) => (key.startsWith("bw_cart:t:") ? 3 : 24) * 3600_000;
 export function CartProvider({ children, storageKey }: { children: React.ReactNode; storageKey?: string }) {
   const [state, dispatch] = useReducer(reducer, { lines: [] });
-  const restored = useRef(false);
+  // The kept cart is in: until then an empty cart means "not read yet", not "nothing in it".
+  const [ready, setReady] = useState(!storageKey);
   useEffect(() => {
     if (!storageKey) return;
     try {
@@ -154,17 +156,17 @@ export function CartProvider({ children, storageKey }: { children: React.ReactNo
     } catch {
       // Blocked or corrupt storage: start empty.
     }
-    restored.current = true;
+    setReady(true);
   }, [storageKey]);
   useEffect(() => {
-    if (!storageKey || !restored.current) return;
+    if (!storageKey || !ready) return;
     try {
       if (state.lines.length) localStorage.setItem(storageKey, JSON.stringify({ at: Date.now(), lines: state.lines }));
       else localStorage.removeItem(storageKey);
     } catch {
       // Storage full or blocked: the cart still works, it just won't survive a reload.
     }
-  }, [storageKey, state.lines]);
+  }, [storageKey, ready, state.lines]);
 
   const add = useCallback(
     (item: MenuItem, quantity: number, selections: VariantSelection[], note?: string) =>
@@ -192,6 +194,7 @@ export function CartProvider({ children, storageKey }: { children: React.ReactNo
   const value = useMemo<CartValue>(() => {
     const totals = lineTotals(state.lines);
     return {
+      ready,
       lines: state.lines,
       totalItems,
       totalPrice: Array.from(totals.values()).reduce((s, n) => s + n, 0),
@@ -205,7 +208,7 @@ export function CartProvider({ children, storageKey }: { children: React.ReactNo
       clear,
       sync,
     };
-  }, [state.lines, totalItems, add, setNote, inc, dec, remove, clear, sync]);
+  }, [ready, state.lines, totalItems, add, setNote, inc, dec, remove, clear, sync]);
 
   return <CartContext.Provider value={value}>{children}</CartContext.Provider>;
 }

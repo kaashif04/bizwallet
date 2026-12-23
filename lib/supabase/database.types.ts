@@ -9357,7 +9357,7 @@ export type Database = {
         Returns: Json
       }
       guest_bill_pay_start: {
-        Args: { p_contact: Json; p_orders: Json; p_token: string }
+        Args: { p_contact: Json; p_mode?: string; p_orders: Json; p_token: string }
         Returns: Json
       }
       guest_call_staff: {
