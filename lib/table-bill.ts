@@ -44,6 +44,16 @@ export function payPlan(bill: OpenBill, online: boolean): PayPlan {
   return { state: all === null && mine === null ? "counter" : "pay", solo, all, mine };
 }
 
+// How long a payment at the bank page keeps everyone else out before another phone can "Pay instead".
+export const TAKEOVER_MS = 3 * 60_000;
+
+// The bill as it will be once the payment holding it is given up (can_pay_all is false while it's held).
+export const freed = (bill: OpenBill): OpenBill => ({
+  ...bill,
+  held: 0,
+  can_pay_all: sen(bill.paid - (bill.booking_credit ?? 0)) <= 0 && !(Number(bill.paid_at_counter) > 0),
+});
+
 // What a link or button elsewhere should say and open, given the plan: one action.
 export function payAction(plan: PayPlan): { mode: PayMode; label: string; amount: number } | null {
   if (plan.all !== null) return { mode: "all", label: plan.solo ? "Pay online" : "Pay for the table", amount: plan.all };

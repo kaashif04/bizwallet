@@ -38,3 +38,11 @@ export async function cancelBillPayment(ref: string): Promise<{ paid: boolean }>
   if (error) throw new Error(error.message);
   return { paid: false };
 }
+
+// Give up a pending payment. Without a Billplz bill nothing can be paid, and the DB refuses to link one to a cancelled row.
+export async function dropBillPayment(p: { id: string; payment_ref: string | null }): Promise<{ paid: boolean }> {
+  if (p.payment_ref) return cancelBillPayment(p.payment_ref);
+  const { error } = await createAdminClient().from("wallet_bill_payments").update({ status: "cancelled" }).eq("id", p.id).eq("status", "pending").is("payment_ref", null);
+  if (error) throw new Error(error.message);
+  return { paid: false };
+}

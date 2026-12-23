@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { billplzEnabled, createBill, deleteBill, getBill } from "@/lib/billplz";
-import { cancelBillPayment, confirmBill } from "@/lib/pickup-payment";
+import { confirmBill, dropBillPayment } from "@/lib/pickup-payment";
 
 // Open Billplz for a share of a table bill (wallet_bill_pay_start made it and set
 // the amount; guest_bill_pay_start for a signed-out guest, who proves the row is
@@ -38,10 +38,7 @@ export async function POST(request: Request) {
   // The diner gave up on their own payment: free the amount now instead of after the 10-minute cleanup.
   if (cancel === true) {
     try {
-      if (pay.payment_ref) return NextResponse.json(await cancelBillPayment(pay.payment_ref));
-      // No Billplz bill yet: nothing can be paid. The DB refuses a bill link on a cancelled row.
-      await admin.from("wallet_bill_payments").update({ status: "cancelled" }).eq("id", pay.id).eq("status", "pending").is("payment_ref", null);
-      return NextResponse.json({ paid: false });
+      return NextResponse.json(await dropBillPayment(pay));
     } catch (e) {
       return NextResponse.json({ error: (e as Error).message }, { status: 502 });
     }

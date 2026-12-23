@@ -6,7 +6,7 @@ import Link from "next/link";
 import { AnimatePresence, motion } from "framer-motion";
 import { createClient } from "@/lib/supabase/client";
 import { plain, safeFetch, billClaims, collectClaims, loadContact, phoneOk, saveBillClaims, saveContact, tableOrders, type TableBill } from "@/lib/guest-order";
-import { claims, loadTableBill, payPlan, pointsFor, pointsRate, rm, rmShort, sameAmount, unpaidPeople, type PayMode } from "@/lib/table-bill";
+import { claims, freed, loadTableBill, payAction, payPlan, pointsFor, pointsRate, rm, rmShort, sameAmount, unpaidPeople, type PayMode } from "@/lib/table-bill";
 import { useCart } from "./cart-context";
 import PaySheet, { type Payer } from "./PaySheet";
 
@@ -38,12 +38,14 @@ export default function BillSplit({ token, canPay }: { token: string; canPay: bo
   const [payer, setPayer] = useState<Payer>({ name: "", phone: "", email: "" });
   const [rate, setRate] = useState<number | null>(null);
   const [earned, setEarned] = useState(0);
-  const [arrival, setArrival] = useState<"paid" | "unpaid" | null>(null);
+  const [arrival, setArrival] = useState<"paid" | "unpaid" | "other" | null>(null); // other: someone else's payment went through
   // Paid after the bill was already settled at the counter: the restaurant refunds it.
   const [refund, setRefund] = useState<string | null>(null);
   // This phone's own payment in progress (left the bank page open, closed it, went back).
   const mineKey = `bw_bill_pay:${token}`;
   const [mine, setMine] = useState<string | null>(null);
+  // When someone else's unfinished payment can be taken over. The 5-second refresh redraws the page past it.
+  const [takeAt, setTakeAt] = useState<number | null>(null);
   const remember = (id: string | null) => {
     setMine(id);
     try {
@@ -146,6 +148,25 @@ export default function BillSplit({ token, canPay }: { token: string; canPay: bo
     if (sheet && amount === null && !busy.current) setSheet(null);
   }, [sheet, amount]);
 
+  // Someone is at the bank page: when can another phone take over, and is it still this phone's own payment?
+  const held = plan?.state === "held";
+  useEffect(() => {
+    if (!held || !canPay) return setTakeAt(null);
+    let live = true;
+    safeFetch(`/api/pay/bill/takeover?token=${encodeURIComponent(token)}${mine ? `&mine=${mine}` : ""}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((b) => {
+        if (!live || !b) return;
+        setTakeAt(Date.now() + b.wait);
+        if (mine && !b.mine) remember(null);
+      })
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [held, canPay, token, mine]);
+
   const signIn = `/login?redirect=${encodeURIComponent(`/order/t/${token}/bill`)}`;
   if (!bill) {
     return (
@@ -171,8 +192,8 @@ export default function BillSplit({ token, canPay }: { token: string; canPay: bo
     return (
       <Shell title={`Table ${bill.table}`}>
         <div className="rounded-3xl bg-white p-6 text-center">
-          <h2 className="text-xl font-semibold text-ink-900">{arrival === "paid" ? "All paid. Thank you!" : "No open bill at this table"}</h2>
-          {arrival !== "paid" && <p className="mt-2 text-sm text-ink-500">Once you&apos;ve ordered, your bill shows up here.</p>}
+          <h2 className="text-xl font-semibold text-ink-900">{arrival === "paid" ? "All paid. Thank you!" : arrival === "other" ? "This bill is paid" : "No open bill at this table"}</h2>
+          {arrival !== "paid" && arrival !== "other" && <p className="mt-2 text-sm text-ink-500">Once you&apos;ve ordered, your bill shows up here.</p>}
           {arrival === "paid" && signedIn === false && (
             <>
               <p className="mt-2 text-sm text-ink-500">{KEEP}</p>
@@ -219,6 +240,9 @@ export default function BillSplit({ token, canPay }: { token: string; canPay: bo
   const pct = bill.total > 0 ? Math.min(100, ((bill.paid + (bill.paid_at_counter ?? 0)) / bill.total) * 100) : 0;
   // A payment this phone started and left. canPay: with paying switched off the server refuses it too.
   const unfinished = plan!.state === "held" && mine && canPay ? mine : null;
+
+  // Only when it would leave this phone something to pay.
+  const canTake = held && canPay && takeAt !== null && Date.now() >= takeAt && payAction(payPlan(freed(bill), canPay)) !== null;
 
   function choose(mode: PayMode) {
     setError(null);
@@ -300,9 +324,27 @@ export default function BillSplit({ token, canPay }: { token: string; canPay: bo
     return stop(body.error ?? "Couldn't open payment. Please try again.");
   }
 
+  // Give up the payment someone else left open; the pay buttons come back with the refresh.
+  async function takeOver() {
+    if (busy.current) return;
+    busy.current = true;
+    setPaying(true);
+    setError(null);
+    const res = await safeFetch("/api/pay/bill/takeover", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ token }),
+    });
+    const body = await res.json().catch(() => ({}));
+    if (body.paid) setArrival("other");
+    // Someone started a new payment meanwhile: wait for that one.
+    if (body.wait) setTakeAt(Date.now() + body.wait);
+    return stop(body.paid !== undefined || body.wait ? null : body.error ?? "Couldn't free this bill. Please try again.");
+  }
+
   const filled = "relative h-14 w-full rounded-full bg-brand-600 px-4 text-base font-bold tabular-nums text-on shadow-lg transition hover:brightness-95 active:scale-[0.97] disabled:opacity-60";
   const quiet = "h-12 w-full rounded-full bg-white px-4 text-sm font-bold tabular-nums text-ink-800 shadow-md transition hover:bg-ink-100 active:scale-[0.97] disabled:opacity-60";
-  const note = "py-3 text-center text-sm font-semibold text-ink-700";
+  const note = "text-center text-sm font-semibold text-ink-700";
 
   return (
     <Shell title={`Table ${bill.table}`}>
@@ -314,11 +356,13 @@ export default function BillSplit({ token, canPay }: { token: string; canPay: bo
             exit={{ opacity: 0 }}
             role="status"
             className={`mb-4 rounded-2xl px-4 py-3 text-sm font-semibold ${
-              arrival === "paid" ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-800"
+              arrival !== "unpaid" ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-800"
             }`}
           >
             {arrival === "paid"
               ? "Paid. Your points are in your account."
+              : arrival === "other"
+              ? "Someone has just paid."
               : "Payment not completed. Nothing was charged."}
           </motion.p>
         )}
@@ -435,9 +479,16 @@ export default function BillSplit({ token, canPay }: { token: string; canPay: bo
               </button>
             </>
           ) : plan!.state === "held" ? (
-            <p role="status" className={note}>Someone is paying now</p>
+            <>
+              <p role="status" className={`${note} ${canTake ? "pb-1 pt-7" : "py-3"}`}>Someone is paying now</p>
+              {canTake && (
+                <button type="button" disabled={paying} onClick={takeOver} className={quiet}>
+                  {paying ? "One moment…" : "Pay instead"}
+                </button>
+              )}
+            </>
           ) : plan!.state === "counter" ? (
-            <p className={note}>{canPay && bill.can_pay_all && bill.subtotal < min ? `Under ${rmShort(min)}, pay at the counter` : "Pay at the counter"}</p>
+            <p className={`${note} py-3`}>{canPay && bill.can_pay_all && bill.subtotal < min ? `Under ${rmShort(min)}, pay at the counter` : "Pay at the counter"}</p>
           ) : (
             <>
               {/* One payment for the whole table leads: one gateway fee instead of one per diner. */}
