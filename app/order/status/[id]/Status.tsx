@@ -9,6 +9,7 @@ import { currencySymbol } from "@/lib/format";
 import { deliveryLabel, pickupLabel } from "@/components/order/PickupTime";
 import HomeButton from "@/components/order/HomeButton";
 import StatusOrb, { type OrbStage } from "@/components/order/StatusOrb";
+import { MascotClip } from "@/components/MascotClip";
 import AnimatedNumber from "@/components/customer/AnimatedNumber";
 import { dayLabel, windowLabel } from "@/lib/preorder";
 import { plain, safeFetch, loadClaimToken, loadContact, loadMenuPath, loadOrderPoints, phoneOk, saveContact, tableOrders, type GuestContact, type GuestOrderStatus, type TableBill } from "@/lib/guest-order";
@@ -720,9 +721,10 @@ export default function Status({ id, billSplit }: { id: string; billSplit: boole
           initial={{ opacity: 0, y: 12, scale: 0.97 }}
           animate={{ opacity: 1, y: 0, scale: 1 }}
           transition={{ type: "spring", damping: 20, stiffness: 260 }}
-          className="mt-8 flex items-center justify-between gap-4 rounded-2xl bg-white p-5"
+          className="mt-8 flex flex-wrap items-center gap-4 rounded-2xl bg-white p-5"
         >
-          <div>
+          <MascotClip pose="points" className="h-16 w-16" />
+          <div className="min-w-0 flex-1">
             <p className="text-3xl font-semibold leading-none tracking-[-0.02em] text-brand-700 tabular-nums">
               +<AnimatedNumber value={earned} /> <span className="text-base font-bold">points</span>
             </p>
@@ -730,7 +732,7 @@ export default function Status({ id, billSplit }: { id: string; billSplit: boole
           </div>
           <Link
             href={rewardsHref}
-            className={`flex min-h-11 shrink-0 items-center rounded-full px-4 text-sm font-bold transition active:scale-[0.98] ${pill}`}
+            className={`flex min-h-11 w-full items-center justify-center rounded-full px-4 text-sm font-bold transition active:scale-[0.98] ${pill}`}
           >
             See rewards
           </Link>

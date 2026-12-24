@@ -2,11 +2,12 @@
 
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { Mascot, type Pose } from "@/components/Mascot";
+import { MascotClip } from "@/components/MascotClip";
 
 export type OrbStage = "pay" | "pending" | "queued" | "preparing" | "ready" | "delivering" | "served" | "rejected";
 
-// Looping mascot clips (public/mascot/*.mp4); the still pose stays for reduced motion.
-const CLIP: Partial<Record<OrbStage, string>> = { preparing: "cooking", ready: "ready", delivering: "delivering" };
+// Looping mascot clips (see-through public/mascot/*.avif); the still pose stays for reduced motion.
+const CLIP: Partial<Record<OrbStage, string>> = { pending: "waiting", queued: "waiting", preparing: "cooking", ready: "ready", delivering: "delivering", rejected: "oops" };
 
 const ease = [0.22, 1, 0.36, 1] as const;
 
@@ -34,19 +35,11 @@ export default function StatusOrb({ stage }: { stage: OrbStage }) {
           ? "bg-emerald-50 text-emerald-600"
           : "bg-brand-50 text-brand-600";
 
-  const reduce = useReducedMotion();
-  const clip = reduce ? undefined : CLIP[stage];
+  const clip = useReducedMotion() ? undefined : CLIP[stage];
   const pose = POSE[stage];
   if (pose) {
     return (
       <div className={`relative mx-auto flex items-center justify-center ${clip ? "h-44 w-44" : "h-36 w-36"}`} aria-hidden="true">
-        {live && (
-          <motion.span
-            className={`absolute inset-4 rounded-full ${tone}`}
-            animate={{ scale: [1, 1.3], opacity: [0.5, 0] }}
-            transition={{ duration: 1.8, repeat: Infinity, ease: "easeOut" }}
-          />
-        )}
         <motion.div
           className="relative"
           animate={stage === "ready" && !clip ? { y: [0, -8, 0] } : { y: 0 }}
@@ -60,19 +53,7 @@ export default function StatusOrb({ stage }: { stage: OrbStage }) {
               exit={{ scale: 0.7, opacity: 0 }}
               transition={{ type: "spring", stiffness: 380, damping: 24 }}
             >
-              {clip ? (
-                <video
-                  src={`/mascot/${clip}.mp4`}
-                  poster={`/mascot/${clip}-poster.jpg`}
-                  autoPlay
-                  muted
-                  loop
-                  playsInline
-                  className="h-40 w-40 rounded-full object-cover shadow-md ring-4 ring-white"
-                />
-              ) : (
-                <Mascot pose={pose} className="h-32 w-32" />
-              )}
+              {clip ? <MascotClip clip={clip} pose={pose} className="h-44 w-44" /> : <Mascot pose={pose} className="h-32 w-32" />}
             </motion.div>
           </AnimatePresence>
         </motion.div>

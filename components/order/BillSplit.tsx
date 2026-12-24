@@ -8,6 +8,7 @@ import { createClient } from "@/lib/supabase/client";
 import { plain, safeFetch, billClaims, collectClaims, loadContact, phoneOk, saveBillClaims, saveContact, tableOrders, type TableBill } from "@/lib/guest-order";
 import { claims, freed, loadTableBill, payAction, payPlan, pointsFor, pointsRate, rm, rmShort, sameAmount, unpaidPeople, type PayMode } from "@/lib/table-bill";
 import { useCart } from "./cart-context";
+import { MascotClip } from "@/components/MascotClip";
 import PaySheet, { type Payer } from "./PaySheet";
 
 const KEEP = "Sign in within 12 hours to keep your points.";
@@ -536,9 +537,10 @@ export default function BillSplit({ token, canPay }: { token: string; canPay: bo
 
 function Earned({ n }: { n: number }) {
   return (
-    <p role="status" className="rounded-2xl bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-700">
+    <div role="status" className="flex items-center justify-center gap-3 rounded-2xl bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-700">
+      <MascotClip pose="points" className="h-14 w-14" />
       You earned {n} points
-    </p>
+    </div>
   );
 }
 

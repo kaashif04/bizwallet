@@ -7,6 +7,7 @@ import { createClient } from "@/lib/supabase/client";
 import { currencySymbol } from "@/lib/format";
 import { outletLogos } from "@/lib/guest-order";
 import BranchLogo from "@/components/order/BranchLogo";
+import { MascotClip } from "@/components/MascotClip";
 import { rememberPlace } from "@/lib/place";
 
 type Receipt = {
@@ -101,11 +102,7 @@ export default function ReceiptClaimPage({ params }: { params: { code: string } 
 
             {r.state === "mine" ? (
               <>
-                <span className="mx-auto mt-6 flex h-16 w-16 items-center justify-center rounded-full bg-emerald-50 text-emerald-600">
-                  <svg viewBox="0 0 48 48" className="h-9 w-9" fill="none" stroke="currentColor" strokeWidth={4} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                    <motion.path d="M12 25l8 8 16-17" initial={{ pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ duration: 0.4, delay: 0.15 }} />
-                  </svg>
-                </span>
+                <MascotClip pose="points" className="mx-auto mt-6 h-28 w-28" />
                 <h1 className="mt-4 text-[1.75rem] font-semibold leading-tight tracking-[-0.03em] text-ink-900">
                   {r.points.toLocaleString()} points added
                 </h1>
