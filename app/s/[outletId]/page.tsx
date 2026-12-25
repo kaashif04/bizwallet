@@ -9,6 +9,8 @@ import { retry, outletLogos, outletNames, pickupSlots, type Banner, type PickupO
 import type { Place, Reward, Voucher } from "@/lib/places";
 import BranchLogo from "@/components/order/BranchLogo";
 import BannerCarousel from "@/components/order/BannerCarousel";
+import { SeasonFall, SeasonPeek, SeasonScene } from "@/components/Season";
+import { seasonNow } from "@/lib/season";
 import RememberPlace from "@/components/order/RememberPlace";
 import PointsCard from "@/components/store/PointsCard";
 import DetailsNudge from "@/components/store/DetailsNudge";
@@ -210,6 +212,8 @@ export default async function StorePage({
     },
   ].filter(Boolean) as { href: string; label: string; icon: string; external?: boolean }[];
 
+  const season = seasonNow();
+
   return (
     <div className="min-h-dvh bg-ink-50">
       <RememberPlace outletId={store.id} />
@@ -225,31 +229,37 @@ export default async function StorePage({
                 <div className="absolute inset-0 bg-gradient-to-b from-black/35 via-transparent to-black/10" />
               </>
             )}
-            <div className="absolute inset-x-0 top-0 flex items-center justify-between px-4 pt-[max(1rem,env(safe-area-inset-top))]">
-              {member ? (
-                <>
-                  {tableToken ? <BackToTable href={tablePath(tableToken)} /> : <Avatar href={profileHref} member={member} email={user?.email} />}
-                  <span className="flex items-center gap-2">
-                    {tableToken && <Avatar href={profileHref} member={member} email={user?.email} />}
-                    <NotificationBell />
-                  </span>
-                </>
-              ) : (
-                <>
-                  {tableToken ? <BackToTable href={tablePath(tableToken)} /> : <span />}
-                  <Link href={signIn} className="inline-flex h-11 items-center rounded-full bg-white px-4 text-sm font-bold text-ink-900 shadow-sm transition hover:bg-brand-100">
-                    Sign in
-                  </Link>
-                </>
-              )}
-            </div>
           </div>
-          <div className="px-4">
-            <BranchLogo
-              name={store.name}
-              logoUrl={logos[store.id]}
-              className={`relative h-20 w-20 rounded-[1.5rem] text-3xl shadow-md ring-4 ring-ink-50 ${store.cover_url ? "-mt-10" : ""}`}
-            />
+          {season && <SeasonFall season={season} />}
+          {/* After the falling flakes, so they pass behind the buttons. */}
+          <div className="absolute inset-x-0 top-0 flex items-center justify-between px-4 pt-[max(1rem,env(safe-area-inset-top))]">
+            {member ? (
+              <>
+                {tableToken ? <BackToTable href={tablePath(tableToken)} /> : <Avatar href={profileHref} member={member} email={user?.email} />}
+                <span className="flex items-center gap-2">
+                  {tableToken && <Avatar href={profileHref} member={member} email={user?.email} />}
+                  <NotificationBell />
+                </span>
+              </>
+            ) : (
+              <>
+                {tableToken ? <BackToTable href={tablePath(tableToken)} /> : <span />}
+                <Link href={signIn} className="inline-flex h-11 items-center rounded-full bg-white px-4 text-sm font-bold text-ink-900 shadow-sm transition hover:bg-brand-100">
+                  Sign in
+                </Link>
+              </>
+            )}
+          </div>
+          <div className="relative px-4">
+            <div className={`relative ${store.cover_url ? "-mt-10" : ""}`}>
+              {season && <SeasonPeek season={season} />}
+              <BranchLogo
+                name={store.name}
+                logoUrl={logos[store.id]}
+                className="relative h-20 w-20 rounded-[1.5rem] text-3xl shadow-md ring-4 ring-ink-50"
+              />
+              {season && <SeasonScene season={season} />}
+            </div>
             <h1 className="mt-3 text-[1.875rem] font-semibold leading-tight tracking-[-0.03em] text-ink-900">
               {member?.full_name ? `Hi ${member.full_name.trim().split(/\s+/)[0]}${(orders ?? []).length > 0 || again ? ", welcome back" : ""}` : store.name}
             </h1>

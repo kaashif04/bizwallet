@@ -131,3 +131,70 @@ input[type="number"] {
 @media (prefers-reduced-motion: reduce) {
   .fade-up { animation: none; }
 }
+
+/* Festive touches (components/Season). Each flake rides a strip as tall as the header, so it
+   falls the full height whatever that is. Transform and opacity only: cheap on old phones. */
+.season-fall {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.season-fall > span {
+  position: absolute;
+  top: 0;
+  display: flex;
+  height: 100%;
+  align-items: flex-end;
+  animation: season-fall linear infinite;
+}
+.season-fall i {
+  display: block;
+  border-radius: 1.5px;
+}
+.season-fall svg,
+.season-fall i {
+  animation: season-sway 3.5s ease-in-out infinite alternate;
+}
+@keyframes season-fall {
+  0% { transform: translateY(-100%); opacity: 0; }
+  10%, 75% { opacity: 0.9; }
+  100% { transform: translateY(0); opacity: 0; }
+}
+@keyframes season-sway {
+  from { transform: translateX(-7px) rotate(-40deg); }
+  to { transform: translateX(7px) rotate(80deg); }
+}
+.season-light {
+  animation: season-twinkle 1.6s ease-in-out infinite alternate;
+}
+.season-light:nth-of-type(even) {
+  animation-delay: -1.6s;
+}
+@keyframes season-twinkle {
+  to { opacity: 0.35; }
+}
+/* Santa: slides out from behind the logo, stays, ducks back for a moment. */
+.season-peek {
+  animation: season-peek 11s cubic-bezier(0.22, 1, 0.36, 1) infinite both;
+}
+@keyframes season-peek {
+  0%, 100% { transform: translateX(-3.2rem); }
+  9%, 93% { transform: none; }
+}
+.season-burst {
+  animation: season-burst 2.8s ease-out infinite;
+}
+g:nth-of-type(2) > .season-burst { animation-delay: -0.9s; }
+g:nth-of-type(3) > .season-burst { animation-delay: -1.8s; }
+@keyframes season-burst {
+  0% { transform: scale(0.2); opacity: 0; }
+  35%, 70% { transform: scale(1); opacity: 1; }
+  100% { transform: scale(1.1); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .season-fall { display: none; }
+  .season-light,
+  .season-peek,
+  .season-burst { animation: none; }
+}
