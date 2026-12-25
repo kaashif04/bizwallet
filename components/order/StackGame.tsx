@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
+import { MascotClip } from "@/components/MascotClip";
 import { rankLine, type GameProps } from "./games/shared";
 
 type Block = { x: number; w: number }; // % of the field's width
@@ -149,6 +150,7 @@ export default function StackGame({ board, onEnd }: GameProps) {
                 </>
               ) : (
                 <>
+                  {score >= 1 && board?.rank === 1 && <MascotClip pose="trophy" className="mb-1 h-24 w-24" />}
                   <p className="text-sm font-semibold uppercase tracking-[0.14em] text-ink-500">Game over</p>
                   <p className="mt-1 text-4xl font-bold tabular-nums text-ink-900">{score}</p>
                   <p className="mt-1 text-sm text-ink-600">
