@@ -174,12 +174,12 @@ input[type="number"] {
 @keyframes season-twinkle {
   to { opacity: 0.35; }
 }
-/* Santa: slides out from behind the logo, stays, ducks back for a moment. */
+/* Santa and friends: slide out from behind the logo, stays, ducks back for a moment. */
 .season-peek {
   animation: season-peek 11s cubic-bezier(0.22, 1, 0.36, 1) infinite both;
 }
 @keyframes season-peek {
-  0%, 100% { transform: translateX(-3.2rem); }
+  0%, 100% { transform: translate(var(--hide, -3.2rem, 0)); } /* where it hides: left behind the logo, or set by the card it stands behind */
   9%, 93% { transform: none; }
 }
 .season-burst {
@@ -192,8 +192,34 @@ g:nth-of-type(3) > .season-burst { animation-delay: -1.8s; }
   35%, 70% { transform: scale(1); opacity: 1; }
   100% { transform: scale(1.1); opacity: 0; }
 }
+/* Lanterns and ketupat sway on their string, flames flicker, the flag ripples. */
+.season-swing {
+  animation: season-swing 2.6s ease-in-out infinite alternate;
+}
+.season-flame {
+  animation: season-flame 0.9s ease-in-out infinite alternate;
+}
+.season-wave {
+  animation: season-wave 1.8s ease-in-out infinite alternate;
+}
+g:nth-of-type(even) > .season-swing,
+g:nth-of-type(even) > .season-flame { animation-delay: -1.3s; }
+@keyframes season-swing {
+  from { transform: rotate(-5deg); }
+  to { transform: rotate(5deg); }
+}
+@keyframes season-flame {
+  to { transform: scale(0.88, 1.12); }
+}
+@keyframes season-wave {
+  from { transform: skewY(-3deg); }
+  to { transform: skewY(3deg); }
+}
 @media (prefers-reduced-motion: reduce) {
   .season-fall { display: none; }
+  .season-swing,
+  .season-flame,
+  .season-wave,
   .season-light,
   .season-peek,
   .season-burst { animation: none; }

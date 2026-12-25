@@ -4,6 +4,7 @@ import { billplzEnabled } from "@/lib/billplz";
 import { createClient } from "@/lib/supabase/server";
 import { retry, type GuestMenu } from "@/lib/guest-order";
 import { loadStore, orderingStatus } from "@/lib/hours";
+import { seasonNow } from "@/lib/season";
 
 // The menu is fetched here, with the page, so it shows on arrival. If this
 // fails, GuestOrder fetches it from the phone and shows the error.
@@ -15,5 +16,5 @@ export default async function TableMenuPage({ params }: { params: { token: strin
   const store = menu && (await loadStore(supabase, menu.outlet.id));
   const status = store && orderingStatus(store);
   const closed = status && !status.open ? { text: status.text, opens: status.opens ?? null, ahead: false } : null;
-  return <GuestOrder token={params.token} onlinePay={billplzEnabled()} billPay={billplzEnabled() && process.env.BILL_SPLIT === "1"} initialMenu={menu} closed={closed} />;
+  return <GuestOrder token={params.token} onlinePay={billplzEnabled()} billPay={billplzEnabled() && process.env.BILL_SPLIT === "1"} initialMenu={menu} closed={closed} season={seasonNow()} />;
 }

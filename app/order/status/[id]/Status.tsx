@@ -10,6 +10,8 @@ import { deliveryLabel, pickupLabel } from "@/components/order/PickupTime";
 import HomeButton from "@/components/order/HomeButton";
 import StatusOrb, { type OrbStage } from "@/components/order/StatusOrb";
 import { MascotClip } from "@/components/MascotClip";
+import { SeasonFall, SeasonPeek, SeasonScene } from "@/components/Season";
+import type { Season } from "@/lib/season";
 import AnimatedNumber from "@/components/customer/AnimatedNumber";
 import { dayLabel, windowLabel } from "@/lib/preorder";
 import { plain, safeFetch, loadClaimToken, loadContact, loadMenuPath, loadOrderPoints, phoneOk, saveContact, tableOrders, type GuestContact, type GuestOrderStatus, type TableBill } from "@/lib/guest-order";
@@ -50,8 +52,8 @@ function stepOf(o: GuestOrderStatus): number {
   return o.kitchen_marks_ready === false && i === 3 ? 2 : i;
 }
 
-// id: the order. billSplit: the table's bill can be paid from the phone.
-export default function Status({ id, billSplit }: { id: string; billSplit: boolean }) {
+// id: the order. billSplit: the table's bill can be paid from the phone. season: festive touches today, if any.
+export default function Status({ id, billSplit, season }: { id: string; billSplit: boolean; season: Season | null }) {
   const [supabase] = useState(() => createClient());
   const [claimToken, setClaimToken] = useState<string | null | undefined>(undefined);
   const [order, setOrder] = useState<GuestOrderStatus | null>(null);
@@ -342,12 +344,14 @@ export default function Status({ id, billSplit }: { id: string; billSplit: boole
             onClick={() => setArrival(null)}
           >
             <motion.div
-              className="w-72 rounded-2xl bg-white px-6 py-7 text-center shadow-xl"
+              className="relative w-72"
               initial={{ scale: 0.9, y: 12 }}
               animate={{ scale: 1, y: 0 }}
               exit={{ scale: 0.96, opacity: 0 }}
               transition={{ type: "spring", stiffness: 380, damping: 24 }}
             >
+              {season && <SeasonPeek season={season} className="-top-11 right-8 [--hide:0,3rem]" />}
+              <div className="relative rounded-2xl bg-white px-6 py-7 text-center shadow-xl">
               <span className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-emerald-50 text-emerald-600">
                 <svg viewBox="0 0 48 48" className="h-9 w-9" fill="none" stroke="currentColor" strokeWidth={4} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                   <motion.path d="M12 25l8 8 16-17" initial={{ pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ duration: 0.4, delay: 0.15 }} />
@@ -355,6 +359,7 @@ export default function Status({ id, billSplit }: { id: string; billSplit: boole
               </span>
               <p className="mt-4 text-lg font-bold text-ink-900">{arrival === "paid" ? "Payment received" : "Order placed"}</p>
               <p className="mt-1 text-sm text-ink-500">{order.status === "pending" ? (slotText ?? "Waiting for the outlet to confirm") : "Sent to the kitchen"}</p>
+              </div>
             </motion.div>
           </motion.div>
         )}
@@ -384,7 +389,15 @@ export default function Status({ id, billSplit }: { id: string; billSplit: boole
                 : "Pickup order"}
         </span>
       </span>
-      <div className="mt-6">
+      <div className="relative mt-6">
+        {/* Not while they still have to pay, or when the order fell through. */}
+        {season && stage !== "pay" && stage !== "rejected" && (
+          <>
+            <SeasonFall season={season} />
+            {/* The bun stands in the middle of it, so no year behind its head. */}
+            <SeasonScene season={{ ...season, newYear: 0 }} className="absolute bottom-0 left-1/2 w-full max-w-[21rem] -translate-x-1/2" />
+          </>
+        )}
         <StatusOrb stage={stage} />
       </div>
       <motion.h1

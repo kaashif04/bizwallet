@@ -7,6 +7,7 @@ import { billplzEnabled } from "@/lib/billplz";
 import { createClient } from "@/lib/supabase/server";
 import { retry, pickupSlots, type GuestMenu } from "@/lib/guest-order";
 import { loadStore, orderingStatus } from "@/lib/hours";
+import { seasonNow } from "@/lib/season";
 
 // Pickup pre-order (no table). Only works when the outlet enabled pickup in
 // BizEazy POS, and only once online payment is set up (pickup is paid first).
@@ -52,7 +53,7 @@ export default async function PickupOrderPage({ params, searchParams }: { params
       : null;
   return (
     <CartProvider storageKey={`bw_cart:p:${params.outletId}`}>
-      <GuestOrder outletId={params.outletId} initialMenu={(data as GuestMenu | null) ?? null} closed={closed} prepMinutes={store?.prep_minutes ?? null} />
+      <GuestOrder outletId={params.outletId} initialMenu={(data as GuestMenu | null) ?? null} closed={closed} prepMinutes={store?.prep_minutes ?? null} season={seasonNow()} />
     </CartProvider>
   );
 }

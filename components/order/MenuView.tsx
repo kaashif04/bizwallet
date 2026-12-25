@@ -10,6 +10,8 @@ import AccountChip, { type AccountState } from "./AccountChip";
 import HomeButton from "./HomeButton";
 import BranchLogo from "./BranchLogo";
 import { VegMark } from "./Veg";
+import { SeasonScene } from "@/components/Season";
+import type { Season } from "@/lib/season";
 
 export default function MenuView({
   title,
@@ -25,7 +27,9 @@ export default function MenuView({
   homeHref,
   optionText,
   popularTag,
+  season,
 }: {
+  season?: Season | null; // a small festive scene beside the name
   homeHref?: string;
   popularTag?: Map<string, string>; // dish id -> "Best seller" / "Popular"
   optionText?: (item: MenuItem) => string; // its choices (Iced, Kurang manis), so "teh ais" finds Teh Tarik
@@ -112,6 +116,7 @@ export default function MenuView({
           <h1 className="line-clamp-2 break-words text-[1.25rem] font-bold leading-tight tracking-[-0.02em] text-ink-900">{title}</h1>
           <p className="text-[13px] font-semibold text-accent-700">{subtitle}</p>
         </div>
+        {season && <SeasonScene season={season} className="-mb-1 -mr-1 ml-auto hidden h-14 shrink-0 min-[360px]:block" />}
       </div>
 
       {/* Category chips stay under the toolbar (its height: top padding + 44px button + 8px). */}

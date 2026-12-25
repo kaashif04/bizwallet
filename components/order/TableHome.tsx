@@ -25,6 +25,8 @@ import { rememberPlace } from "@/lib/place";
 import BranchLogo from "./BranchLogo";
 import { useSheet } from "./useSheet";
 import SheetGrip, { sheetDrag } from "./SheetGrip";
+import { SeasonFall, SeasonPeek } from "@/components/Season";
+import type { Season } from "@/lib/season";
 
 type Me = { name: string | null; points: number; joined: boolean; vouchers: number } | "guest" | null;
 
@@ -40,10 +42,12 @@ export default function TableHome({
   token,
   billSplit = false,
   pickupPaid = false,
+  season = null,
 }: {
   token: string;
   billSplit?: boolean;
   pickupPaid?: boolean;
+  season?: Season | null; // festive touches today, if any
 }) {
   const [supabase] = useState(() => createClient());
   const [home, setHome] = useKept<Home | null>(`th:${token}:home`, null);
@@ -189,6 +193,7 @@ export default function TableHome({
                 <div className="absolute inset-0 bg-gradient-to-b from-black/25 via-transparent to-transparent" />
               </>
             )}
+            {season && <SeasonFall season={season} />}
             <div className="absolute right-4 top-4 flex items-center gap-2">
               <AccountChip state={me === null ? null : me === "guest" ? "guest" : { points: me.points, joined: me.joined, href: `/s/${home.outlet.id}?rewards=1&table=${token}` }} />
               {/* Profile and settings, one tap from the table; its back button returns here, no new scan. */}
@@ -209,11 +214,14 @@ export default function TableHome({
             </div>
           </div>
           <div className="flex items-center gap-3 px-5">
-            <BranchLogo
-              name={home.outlet.name}
-              logoUrl={logo}
-              className={`relative h-[4.5rem] w-[4.5rem] shrink-0 rounded-[1.4rem] text-2xl shadow-md ring-4 ring-ink-50 ${home.cover_url ? "-mt-9" : ""}`}
-            />
+            <div className={`relative shrink-0 ${home.cover_url ? "-mt-9" : ""}`}>
+              {season && <SeasonPeek season={season} className="-top-11 left-3 [--hide:0,3rem]" />}
+              <BranchLogo
+                name={home.outlet.name}
+                logoUrl={logo}
+                className="relative h-[4.5rem] w-[4.5rem] rounded-[1.4rem] text-2xl shadow-md ring-4 ring-ink-50"
+              />
+            </div>
             <div className="min-w-0 pt-2">
               <h1 className="truncate text-2xl font-semibold leading-tight tracking-[-0.03em] text-ink-900">{home.outlet.name}</h1>
               <p className="text-sm font-semibold text-accent-700">

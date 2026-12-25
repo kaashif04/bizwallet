@@ -38,6 +38,7 @@ import DealsRow from "./DealsRow";
 import { Was } from "./Price";
 import type { PreorderOffer } from "@/lib/preorder";
 import type { Deal } from "@/lib/deals";
+import type { Season } from "@/lib/season";
 
 // ponytail: BizEazy POS's guest_get_menu doesn't return a currency yet; every outlet is MYR today.
 const CURRENCY = "MYR";
@@ -49,6 +50,7 @@ export default function GuestOrder(
     initialMenu?: GuestMenu | null; // fetched by the server page, so the menu shows without a second round trip
     // Closed or past last orders: why ("Closed · opens 10am"), when it opens, and (pickup) if it takes orders for later.
     closed?: { text: string; opens: string | null; ahead: boolean } | null;
+    season?: Season | null; // festive touches today, if any
     prepMinutes?: number | null; // pickup: the kitchen's usual prep time
   }
 ) {
@@ -426,6 +428,7 @@ export default function GuestOrder(
         homeHref={props.token ? `/order/t/${props.token}` : `/s/${props.outletId}`}
         subtitle={menu.table ? `Table ${menu.table.label}` : delivery ? "Pickup or delivery" : "Pickup order"}
         logoUrl={logoUrl}
+        season={props.season}
         account={account}
         items={shown}
         popularTag={popularTag}
